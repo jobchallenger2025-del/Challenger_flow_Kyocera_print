@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ImpreKiosk - Control de Impresiones</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS para exportar a Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <!-- Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        .slide-panel {
+            transition: transform 0.3s ease-in-out;
+        }
+
+        /* Ocultar flechas en input number */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            appearance: none;
+            margin: 0;
+        }
+
+        input[type=number] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+
+        /* Stack Card Transition Styles */
+        .step-card {
+            transition: all 500ms ease-out;
+            transform-origin: bottom left;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+        }
+
+        .card-stack-active {
+            opacity: 1;
+            transform: translateX(0) scale(1) rotate(0);
+            z-index: 10;
+            pointer-events: auto;
+        }
+
+        .card-stack-prev {
+            opacity: 0;
+            transform: translateX(-120%) rotate(-12deg) scale(0.95);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .card-stack-next {
+            opacity: 0;
+            transform: translateY(4rem) scale(0.90);
+            z-index: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col relative overflow-x-hidden">
+
+    <!-- Header Fijo -->
+    <header class="bg-white shadow-sm px-4 sm:px-6 py-4 flex justify-between items-center sticky top-0 z-20">
+        <div class="flex items-center space-x-3 text-blue-700">
+            <div class="bg-blue-600 p-2 rounded-lg text-white">
+                <i data-lucide="printer"></i>
+            </div>
+            <h1 class="text-xl font-bold tracking-tight text-gray-800">ImpreKiosk</h1>
+        </div>
+        <button id="openHistoryBtn"
+            class="flex items-center space-x-2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 px-5 rounded-full transition-colors font-medium text-sm border border-slate-200">
+            <i data-lucide="history" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Ver Historial</span>
+        </button>
+    </header>
+
+    <!-- Main Content (Formulario) -->
+    <main class="flex-1 p-4 sm:p-6 flex items-center justify-center pt-8 sm:pt-12 pb-20">
+        <!-- Outer container with glowing animated background -->
+        <div class="relative w-full max-w-md mx-auto group">
+            <div
+                class="absolute -inset-1 bg-gradient-to-r from-cyan-400 via-blue-500 to-fuchsia-500 rounded-[2rem] blur-xl opacity-40 group-hover:opacity-60 transition duration-1000">
+            </div>
+
+            <div
+                class="p-8 rounded-[2rem] shadow-2xl w-full relative overflow-hidden flex flex-col min-h-[500px] border border-white/20 backdrop-blur-3xl bg-[#273a75]/40">
+
+                <!-- Header -->
+                <div class="flex flex-col mb-8 items-center text-center">
+                    <div class="mb-6 flex justify-center w-full">
+                        <img src="https://www.madrugafilms.com/wp-content/uploads/2026/03/Logo_challenger.webp"
+                            alt="Challenger Logo" class="w-[200px] h-auto brightness-0 invert opacity-100"
+                            style="filter: brightness(0) invert(1);" onerror="this.style.display='none'">
+                    </div>
+                    <div class="w-full h-px bg-white/10 mb-4"></div>
+                    <h2 class="text-sm font-bold text-white tracking-[0.2em] flex flex-col items-center space-y-1">
+                        <span class="opacity-50 text-[10px] uppercase">Equipo de Impresión</span>
+                        <span class="flex items-center space-x-2">
+                            <span class="text-white">KYOCERA</span>
+                            <span class="text-blue-400">ECOSYS P8060cdn</span>
+                        </span>
+                    </h2>
+                </div>
+
+                <form id="printForm" class="flex-1 flex flex-col justify-between relative mt-4">
+                    <div id="stepsContainer" class="relative flex-1 min-h-[300px]">
+                        <!-- Step 0: Job Info -->
+                        <div class="step-card" data-step="0">
+                            <h3 class="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">
+                                Identificación del Trabajo</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-blue-100/80 mb-1.5">Fecha y
+                                        Hora</label>
+                                    <input type="datetime-local" id="job_datetime" required
+                                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 font-medium" />
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-blue-100/80 mb-1.5">Nombre del
+                                        Trabajo</label>
+                                    <input type="text" id="job_name" placeholder="Ej: Volantes Marzo" required
+                                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 1: User Info -->
+                        <div class="step-card" data-step="1">
+                            <h3 class="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">
+                                Identificación de Usuario</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-blue-100/80 mb-1.5">Usuario /
+                                        Propietario</label>
+                                    <input type="text" id="user_name" placeholder="Su nombre completo" required
+                                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium" />
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-blue-100/80 mb-1.5">Área</label>
+                                    <input type="text" id="area" placeholder="Ej: Marketing" required
+                                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: Cost & Quantity -->
+                        <div class="step-card" data-step="2">
+                            <h3 class="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Costos
+                                y
+                                Cantidad</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-blue-100/80 mb-1.5">Centro de
+                                        Costos</label>
+                                    <input type="text" id="cost_center" placeholder="Número de centro" required
+                                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus="
+                                        ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400
+                                        font-medium" />
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-blue-100/80 mb-1.5">Cantidad de
+                                        impresiones</label>
+                                    <input type="number" id="quantity" placeholder="1" required min="1" max="999"
+                                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Paper Details -->
+                        <div class="step-card" data-step="3">
+                            <h3 class="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">
+                                Detalles
+                                de Papel</h3>
+                            <div class="space-y-4">
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-blue-100/80 mb-1.5">Tipo</label>
+                                        <select id="paper_type"
+                                            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 font-medium">
+                                            <option value="bond">Bond Blanco</option>
+                                            <option value="earth_pact">EARTH PACT</option>
+                                            <option value="opalina">Opalina</option>
+                                            <option value="adhesivo">Adhesivo</option>
+                                            <option value="otro">Otro</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-blue-100/80 mb-1.5">Tamaño</label>
+                                        <select id="paper_size"
+                                            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 font-medium">
+                                            <option value="carta">Carta</option>
+                                            <option value="oficio">Oficio</option>
+                                            <option value="a3">A3</option>
+                                            <option value="otro">Otro</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="pt-2">
+                                    <label class="block text-sm font-medium text-blue-100/80 mb-3">¿Trae
+                                        sustrato?</label>
+                                    <div class="flex space-x-6">
+                                        <label class="flex items-center cursor-pointer group">
+                                            <input type="radio" name="has_substrate" value="true"
+                                                class="w-6 h-6 text-blue-400 border-blue-400/50 focus:ring-blue-400 cursor-pointer bg-blue-900/50" />
+                                            <span
+                                                class="ml-3 text-sm font-bold text-blue-100 group-hover:text-blue-300 transition-colors tracking-wide">SÍ</span>
+                                        </label>
+                                        <label class="flex items-center cursor-pointer group">
+                                            <input type="radio" name="has_substrate" value="false" checked
+                                                class="w-6 h-6 text-blue-400 border-blue-400/50 focus:ring-blue-400 cursor-pointer bg-blue-900/50" />
+                                            <span
+                                                class="ml-3 text-sm font-bold text-blue-100 group-hover:text-blue-300 transition-colors tracking-wide">NO</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 4: Tools & Email -->
+                        <div class="step-card hidden" data-step="4">
+                            <h3 class="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">
+                                Préstamo y
+                                Notificación</h3>
+                            <div class="space-y-6">
+                                <div class="bg-blue-900/40 p-5 rounded-2xl border border-blue-800/50">
+                                    <label
+                                        class="block text-xs font-bold text-white mb-4 uppercase tracking-wider">¿Necesita
+                                        herramientas?</label>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div class="flex items-center space-x-3">
+                                            <input type="checkbox" id="borrow_pantonera"
+                                                class="w-6 h-6 text-blue-500 rounded-lg focus:ring-blue-400 border-blue-700 bg-blue-900/50 cursor-pointer" />
+                                            <label for="borrow_pantonera"
+                                                class="flex items-center text-sm font-bold text-blue-100 cursor-pointer">
+                                                <i data-lucide="book-open" class="w-4 h-4 mr-1.5 text-blue-300/70"></i>
+                                                Pantonera
+                                            </label>
+                                        </div>
+                                        <div class="flex items-center space-x-3">
+                                            <input type="checkbox" id="borrow_guillotina"
+                                                class="w-6 h-6 text-blue-500 rounded-lg focus:ring-blue-400 border-blue-700 bg-blue-900/50 cursor-pointer" />
+                                            <label for="borrow_guillotina"
+                                                class="flex items-center text-sm font-bold text-blue-100 cursor-pointer">
+                                                <i data-lucide="scissors" class="w-4 h-4 mr-1.5 text-blue-300/70"></i>
+                                                Guillotina
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="bg-white/10 p-5 rounded-2xl border border-white/10 backdrop-blur-sm">
+                                    <div class="flex items-center space-x-2 mb-3 text-white">
+                                        <i data-lucide="mail" class="w-4 h-4 text-blue-300"></i>
+                                        <label class="text-sm font-bold">Enviar Reporte Certificado</label>
+                                    </div>
+                                    <input type="email" id="user_email" placeholder="tu-correo@challenger.co"
+                                        pattern=".+@challenger\.co" title="Solo correos @challenger.co"
+                                        class="w-full px-4 py-3 border border-blue-800/50 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none text-sm bg-gray-100 text-gray-800 placeholder-gray-400 font-medium" />
+                                    <p class="text-[10px] text-blue-200/60 mt-2 italic font-medium">
+                                        * Copia automática a daniel.angulo@challenger.co
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 5: Signature -->
+                        <div class="step-card hidden" data-step="5">
+                            <h3 class="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">
+                                Autorización Final</h3>
+                            <div class="space-y-4">
+                                <div class="flex justify-between items-center bg-blue-900/20 p-2 rounded-lg mb-2">
+                                    <label class="text-[10px] font-bold text-blue-100/90 uppercase">Firma
+                                        Digital</label>
+                                    <button type="button" id="clearSignature"
+                                        class="text-[10px] text-red-300 hover:text-red-400 font-bold uppercase tracking-wider">Limpiar</button>
+                                </div>
+                                <div
+                                    class="border-2 border-dashed border-blue-400/30 rounded-2xl bg-white/5 overflow-hidden touch-none relative h-[150px]">
+                                    <canvas id="signaturePad" width="400" height="150"
+                                        class="w-full cursor-crosshair h-full"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer Actions -->
+                    <div class="pt-8 relative">
+                        <!-- Success Message -->
+                        <div id="successMessage"
+                            class="absolute -top-32 left-0 right-0 flex justify-center hidden z-[110]">
+                            <div
+                                class="bg-white/20 backdrop-blur-xl border border-white/30 text-white px-8 py-5 rounded-3xl shadow-2xl font-bold flex flex-col items-center border-t-white/50 animate-bounce">
+                                <div class="flex items-center space-x-3">
+                                    <i data-lucide="party-popper" class="w-8 h-8 text-blue-300 drop-shadow-md"></i>
+                                    <span class="text-xl tracking-wide drop-shadow-lg">¡Felicidades, excelente
+                                        día!</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex space-x-3">
+                            <button type="button" id="prevBtn"
+                                class="hidden flex-1 py-4 rounded-2xl text-white/90 font-bold border border-white/10 hover:bg-white/10 transition-all text-sm uppercase tracking-wider bg-white/5 backdrop-blur-sm">
+                                Atrás
+                            </button>
+                            <button type="button" id="nextBtn"
+                                class="flex-[2] py-4 rounded-2xl text-white font-bold transition-all shadow-[inset_0_-4px_12px_rgba(0,0,0,0.3),_0_8px_16px_rgba(37,99,235,0.4)] bg-gradient-to-br from-cyan-400 to-blue-600 hover:from-cyan-300 hover:to-blue-500 active:scale-[0.98] text-sm uppercase tracking-widest border border-white/20">
+                                Continuar
+                            </button>
+                            <button type="submit" id="submitBtn"
+                                class="hidden flex-[2] py-4 rounded-2xl text-white font-bold transition-all border border-white/20 text-sm uppercase tracking-widest shadow-[inset_0_-4px_12px_rgba(0,0,0,0.3),_0_8px_16px_rgba(236,72,153,0.4)] bg-gradient-to-br from-fuchsia-500 to-rose-500 hover:from-fuchsia-400 hover:to-rose-400 active:scale-[0.98]">
+                                REGISTRAR
+                            </button>
+                        </div>
+
+                        <!-- Progress Indicator Dots -->
+                        <div id="progressDots" class="flex justify-center space-x-2 mt-6">
+                            <!-- Dots rendered via JS -->
+                        </div>
+
+                        <button type="button" id="resetFormBtn"
+                            class="w-full mt-6 py-2 text-white/40 hover:text-white/80 transition-all text-[10px] uppercase tracking-[0.3em] font-bold">
+                            Resetear Todo
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <!-- Overlay del historial -->
+    <div id="historyOverlay"
+        class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 hidden opacity-0 transition-opacity duration-300">
+    </div>
+
+    <!-- Slid Panel de Historial -->
+    <div id="historyPanel"
+        class="slide-panel fixed top-0 right-0 h-full w-full sm:w-2/3 md:w-1/2 lg:w-2/5 md:max-w-md bg-gray-50 shadow-2xl z-50 translate-x-full flex flex-col">
+        <!-- Header -->
+        <div class="bg-white p-5 border-b flex items-center justify-between sticky top-0 z-10">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-100 p-2 rounded-lg text-blue-600">
+                    <i data-lucide="history"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">Historial</h2>
+            </div>
+            <button id="closeHistoryBtn" class="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                <i data-lucide="chevron-right" class="text-gray-600"></i>
+            </button>
+        </div>
+
+        <!-- Acciones -->
+        <div class="p-5 bg-white border-b flex flex-col gap-3">
+            <div class="flex gap-2">
+                <button id="exportBtn"
+                    class="flex-1 flex items-center justify-center space-x-2 bg-green-600 hover:bg-green-700 text-white py-2.5 px-4 rounded-lg transition-colors font-medium text-sm">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Descargar Excel</span>
+                </button>
+                <button id="toggleEmailBtn"
+                    class="flex-1 flex items-center justify-center space-x-2 bg-white border-2 border-gray-200 text-gray-700 hover:bg-gray-50 hover:border-gray-300 py-2.5 px-4 rounded-lg transition-colors font-medium text-sm">
+                    <i data-lucide="mail" class="w-4 h-4 text-gray-500"></i>
+                    <span>Enviar Reporte</span>
+                </button>
+            </div>
+
+            <!-- Formulario de Email -->
+            <form id="emailForm" class="hidden flex space-x-2 mt-2 pt-4 border-t border-dashed">
+                <input type="email" id="emailInput" placeholder="correo@challenger.co" required
+                    pattern=".+@challenger\.co" title="Solo se permiten correos @challenger.co"
+                    class="flex-1 px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" />
+                <button type="submit"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-medium transition-colors text-sm">Enviar</button>
+            </form>
+        </div>
+
+        <!-- Lista de Registros -->
+        <div id="jobsList" class="flex-1 overflow-y-auto p-5 space-y-4">
+            <!-- Los items se renderizan aquí con JS -->
+        </div>
+    </div>
+
+    <script>
+        // Inicializar iconos
+        lucide.createIcons();
+
+        // Estado y Almacenamiento Local (Simulando Base de Datos)
+        let jobs = JSON.parse(localStorage.getItem('impre_jobs')) || [];
+
+        // Elementos del DOM
+        const form = document.getElementById('printForm');
+        const jobsList = document.getElementById('jobsList');
+        const historyPanel = document.getElementById('historyPanel');
+        const historyOverlay = document.getElementById('historyOverlay');
+        const openHistoryBtn = document.getElementById('openHistoryBtn');
+        const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+        const toggleEmailBtn = document.getElementById('toggleEmailBtn');
+        const emailForm = document.getElementById('emailForm');
+        const exportBtn = document.getElementById('exportBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const prevBtn = document.getElementById('prevBtn');
+        const submitBtn = document.getElementById('submitBtn');
+        const progressDots = document.getElementById('progressDots');
+        const stepCards = document.querySelectorAll('.step-card');
+
+        let currentStep = 0;
+
+        function updateSteps() {
+            stepCards.forEach((card, idx) => {
+                // Remove previous transition classes
+                card.classList.remove('card-stack-active', 'card-stack-prev', 'card-stack-next', 'hidden', 'animate-in', 'fade-in', 'slide-in-from-right-4', 'duration-300');
+
+                if (idx === currentStep) {
+                    card.classList.add('card-stack-active');
+                } else if (idx < currentStep) {
+                    card.classList.add('card-stack-prev');
+                } else {
+                    card.classList.add('card-stack-next');
+                }
+            });
+
+            // Buttons
+            prevBtn.classList.toggle('hidden', currentStep === 0);
+            nextBtn.classList.toggle('hidden', currentStep === stepCards.length - 1);
+            submitBtn.classList.toggle('hidden', currentStep !== stepCards.length - 1);
+
+            // Dots
+            progressDots.innerHTML = Array.from({ length: stepCards.length }).map((_, i) => `
+                <div class="h-2 rounded-full transition-all duration-300 ${i === currentStep ? 'w-8 bg-blue-400' : (i < currentStep ? 'w-2 bg-green-500' : 'w-2 bg-white/20')}"></div>
+            `).join('');
+        }
+
+        nextBtn.addEventListener('click', () => {
+            // Basic validation
+            const currentInputs = stepCards[currentStep].querySelectorAll('input[required], select[required]');
+            let valid = true;
+            currentInputs.forEach(input => {
+                if (!input.value) {
+                    input.classList.add('border-red-500');
+                    valid = false;
+                } else {
+                    input.classList.remove('border-red-500');
+                }
+            });
+
+            if (valid) {
+                currentStep = Math.min(currentStep + 1, stepCards.length - 1);
+                updateSteps();
+            }
+        });
+
+        prevBtn.addEventListener('click', () => {
+            currentStep = Math.max(currentStep - 1, 0);
+            updateSteps();
+        });
+
+        // Initialize steps
+        updateSteps();
+
+        // Formatear fecha para el input (YYYY-MM-DDThh:mm)
+        function getLocalDatetimeString() {
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            return now.toISOString().slice(0, 16);
+        }
+
+        // Setear fecha inicial en el formulario
+        document.getElementById('job_datetime').value = getLocalDatetimeString();
+
+        // Renderizar Lista
+        function renderJobs() {
+            if (jobs.length === 0) {
+                jobsList.innerHTML = `
+                    <div class="text-center text-gray-500 mt-10 py-10 bg-white rounded-xl border border-dashed">
+                        <i data-lucide="history" class="mx-auto h-12 w-12 text-gray-300 mb-3"></i>
+                        <p>No hay registros de impresión.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            jobsList.innerHTML = jobs.map((job, idx) => {
+                const dateObj = new Date(job.job_datetime);
+                const formatOpts = { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' };
+                const dateStr = dateObj.toLocaleDateString('es-ES', formatOpts).replace(',', '');
+
+                return `
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
+                    <div class="flex justify-between items-start mb-2">
+                        <h3 class="font-semibold text-gray-800 text-lg leading-tight">${job.job_name}</h3>
+                        <span class="text-xs font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md whitespace-nowrap ml-2">
+                            ${dateStr}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-x-2 gap-y-3 text-sm text-gray-600 mt-4">
+                        <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Usuario</span> <span class="font-medium text-gray-800">${job.user_name}</span></div>
+                        <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Área/Cant.</span> <span class="font-medium text-gray-800">${job.area} (${job.quantity})</span></div>
+                        <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Centro Costos</span> <span class="font-medium text-gray-800">${job.cost_center}</span></div>
+                        ${job.user_email ? `<div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Email</span> <span class="font-medium text-gray-800 truncate" title="${job.user_email}">${job.user_email}</span></div>` : ''}
+                        <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Papel</span> <span class="font-medium text-gray-800 capitalize">${job.paper_size} ${job.paper_type !== 'otro' ? `(${job.paper_type})` : ''}</span></div>
+                        <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Sustrato</span> <span class="font-medium text-gray-800">${job.has_substrate ? 'Sí' : 'No'}</span></div>
+                        ${(job.borrow_pantonera || job.borrow_guillotina) ? `
+                            <div class="flex flex-col col-span-2 mt-1 pt-2 border-t border-gray-50">
+                                <span class="text-xs text-orange-400 font-bold uppercase tracking-wider">Préstamo Activo</span>
+                                <span class="font-medium text-gray-800">
+                                    ${[
+                            job.borrow_pantonera && 'Pantonera',
+                            job.borrow_guillotina && 'Guillotina'
+                        ].filter(Boolean).join(', ')}
+                                </span>
+                            </div>
+                        ` : ''}
+                    </div>
+                    ${job.signature ? `
+                    <div class="mt-4 pt-3 border-t border-gray-100">
+                        <span class="text-xs text-gray-400 font-medium uppercase tracking-wider block mb-2">Firma Digital</span>
+                        <div class="bg-gray-50 rounded-lg p-2 border border-gray-100 inline-block">
+                            <img src="${job.signature}" alt="Firma" class="h-12 w-auto mix-blend-multiply" />
+                        </div>
+                    </div>` : ''}
+                </div>
+                `;
+            }).join('');
+        }
+
+        // Lógica de Firma
+        const canvas = document.getElementById('signaturePad');
+        const ctx = canvas.getContext('2d');
+        const clearBtn = document.getElementById('clearSignature');
+        let drawing = false;
+
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function startDrawing(e) {
+            drawing = true;
+            const pos = getPos(e);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+            if (e.touches) e.preventDefault();
+        }
+
+        function draw(e) {
+            if (!drawing) return;
+            const pos = getPos(e);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            if (e.touches) e.preventDefault();
+        }
+
+        function stopDrawing() {
+            drawing = false;
+        }
+
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        window.addEventListener('mouseup', stopDrawing);
+
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchmove', draw);
+        window.addEventListener('touchend', stopDrawing);
+
+        clearBtn.addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        });
+
+        function isCanvasEmpty() {
+            const blank = document.createElement('canvas');
+            blank.width = canvas.width;
+            blank.height = canvas.height;
+            return canvas.toDataURL() === blank.toDataURL();
+        }
+
+        // Manejar envío del formulario
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            if (isCanvasEmpty()) {
+                alert('Por favor, firme el registro antes de continuar');
+                return;
+            }
+
+            const newJob = {
+                id: Date.now().toString(),
+                job_datetime: document.getElementById('job_datetime').value,
+                job_name: document.getElementById('job_name').value,
+                user_name: document.getElementById('user_name').value,
+                cost_center: document.getElementById('cost_center').value,
+                area: document.getElementById('area').value,
+                quantity: parseInt(document.getElementById('quantity').value) || 0,
+                user_email: document.getElementById('user_email').value,
+                paper_type: document.getElementById('paper_type').value,
+                paper_size: document.getElementById('paper_size').value,
+                has_substrate: document.querySelector('input[name="has_substrate"]:checked').value === 'true',
+                borrow_pantonera: document.getElementById('borrow_pantonera').checked,
+                borrow_guillotina: document.getElementById('borrow_guillotina').checked,
+                signature: canvas.toDataURL()
+            };
+
+            const payload = { ...newJob };
+            delete payload.id; // Supabase generará el UUID en el backend
+
+            const submitBtn = document.getElementById('submitBtn');
+            const originalBtnText = submitBtn.innerHTML;
+            const successMsg = document.getElementById('successMessage');
+
+            submitBtn.innerHTML = 'Enviando...';
+            submitBtn.disabled = true;
+
+            const apiHost = window.location.hostname || 'localhost';
+            fetch(`http://${apiHost}:5000/api/submit-job`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+                .then(async (res) => {
+                    if (!res.ok) {
+                        const errorData = await res.json();
+                        throw new Error(errorData.error || 'Error del servidor al procesar registro');
+                    }
+                    return res.json();
+                })
+                .then((data) => {
+                    // Server OK: proceed with local save, Confetti, and UI updates
+                    jobs.unshift(newJob);
+                    localStorage.setItem('impre_jobs', JSON.stringify(jobs));
+                    renderJobs();
+
+                    // Trigger Enhanced Festive Confetti
+                    const duration = 3 * 1000;
+                    const animationEnd = Date.now() + duration;
+
+                    function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+
+                    const interval = setInterval(function () {
+                        const timeLeft = animationEnd - Date.now();
+                        if (timeLeft <= 0) return clearInterval(interval);
+
+                        confetti({
+                            particleCount: 40,
+                            startVelocity: 30,
+                            spread: 360,
+                            ticks: 60,
+                            zIndex: 100,
+                            origin: { x: randomInRange(0.1, 0.9), y: Math.random() - 0.2 },
+                            colors: ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffffff', '#273a75']
+                        });
+                    }, 200);
+
+                    // Show success message
+                    successMsg.classList.remove('hidden');
+                    submitBtn.innerHTML = '¡REGISTRO EXITOSO!';
+                    submitBtn.classList.replace('bg-blue-500', 'bg-green-500');
+                    submitBtn.classList.remove('hover:bg-blue-400');
+
+                    setTimeout(() => {
+                        successMsg.classList.add('hidden');
+                        submitBtn.innerHTML = originalBtnText; // Restaurar texto original del botón
+                        submitBtn.classList.replace('bg-green-500', 'bg-blue-500');
+                        submitBtn.classList.add('hover:bg-blue-400');
+                        document.querySelector('input[name="has_substrate"][value="false"]').checked = true;
+                        currentStep = 0;
+                        updateSteps();
+                    }, 4000);
+
+                    // Limpiar campos y firma automáticamente
+                    form.reset();
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    document.getElementById('job_datetime').value = getLocalDatetimeString();
+                })
+                .catch(err => {
+                    console.error('Error in submission:', err);
+                    alert("Aviso: No se pudo completar el registro. " + err.message);
+                    submitBtn.innerHTML = originalBtnText; // Reseteamos el texto solo en error, en success lo hace el timeout
+                })
+                .finally(() => {
+                    submitBtn.disabled = false;
+                });
+        });
+
+        // Abrir/Cerrar Historial
+        function toggleHistory(show) {
+            if (show) {
+                historyOverlay.classList.remove('hidden');
+                // Pequeño delay para la transición de opacidad
+                setTimeout(() => historyOverlay.classList.remove('opacity-0'), 10);
+                historyPanel.classList.remove('translate-x-full');
+            } else {
+                historyOverlay.classList.add('opacity-0');
+                historyPanel.classList.add('translate-x-full');
+                setTimeout(() => historyOverlay.classList.add('hidden'), 300);
+            }
+        }
+
+        openHistoryBtn.addEventListener('click', () => toggleHistory(true));
+        closeHistoryBtn.addEventListener('click', () => toggleHistory(false));
+        historyOverlay.addEventListener('click', () => toggleHistory(false));
+
+        // Mostrar/Ocultar form de email
+        toggleEmailBtn.addEventListener('click', () => {
+            emailForm.classList.toggle('hidden');
+            if (!emailForm.classList.contains('hidden')) {
+                toggleEmailBtn.classList.replace('bg-white', 'bg-blue-50');
+                toggleEmailBtn.classList.replace('border-gray-200', 'border-blue-600');
+                toggleEmailBtn.classList.replace('text-gray-700', 'text-blue-700');
+            } else {
+                toggleEmailBtn.classList.replace('bg-blue-50', 'bg-white');
+                toggleEmailBtn.classList.replace('border-blue-600', 'border-gray-200');
+                toggleEmailBtn.classList.replace('text-blue-700', 'text-gray-700');
+            }
+        });
+
+        // Envío de email (API Backend)
+        emailForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('emailInput').value;
+
+            try {
+                const apiHost = window.location.hostname || 'localhost';
+                const body = `Hola,\n\nSe ha solicitado la revisión de las impresiones desde el Kiosco.\n\nSaludos.`;
+                const subject = `Reporte de Impresiones - Kiosco`;
+
+                const response = await fetch(`http://${apiHost}:5000/api/send-report`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, subject, body })
+                });
+
+                if (!response.ok) throw new Error('Error al enviar el correo');
+
+                alert(`Reporte enviado con éxito a ${email} (con copia a daniel.angulo@challenger.co)`);
+                emailForm.reset();
+                emailForm.classList.add('hidden');
+            } catch (err) {
+                console.error('Error sending email:', err);
+                alert(`No se pudo enviar el correo: ${err.message}`);
+            }
+        });
+
+        // Exportar a Excel usando SheetJS (Versión con Estilos)
+        exportBtn.addEventListener('click', () => {
+            if (jobs.length === 0) return alert('No hay datos para exportar');
+
+            const data = jobs.map(job => ({
+                'Fecha y Hora': job.job_datetime.replace('T', ' '),
+                'Trabajo': job.job_name,
+                'Usuario': job.user_name,
+                'Sustrato': job.has_substrate ? 'Sí' : 'No',
+                'Tipo de Papel': job.paper_type,
+                'Tamaño': job.paper_size,
+                'Área': job.area,
+                'Centro de Costos': job.cost_center,
+                'Cantidad': job.quantity,
+                'Email': job.user_email || 'N/A',
+                'Firma': job.signature ? 'Registrada' : 'No registrada',
+                'Pantonera': job.borrow_pantonera ? 'Sí' : 'No',
+                'Guillotina': job.borrow_guillotina ? 'Sí' : 'No',
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Impresiones');
+
+            // Intentar aplicar estilos si la librería lo soporta (usaremos un bundle compatible)
+            const headerStyle = {
+                fill: { fgColor: { rgb: "003366" } },
+                font: { color: { rgb: "FFFFFF" }, bold: true },
+                alignment: { horizontal: "center" }
+            };
+
+            const range = XLSX.utils.decode_range(worksheet['!ref'] || "A1:Z1");
+            for (let col = range.s.c; col <= range.e.c; col++) {
+                const cellAddress = XLSX.utils.encode_cell({ r: 0, c: col });
+                if (worksheet[cellAddress]) {
+                    worksheet[cellAddress].s = headerStyle;
+                }
+            }
+
+            // Ajustar ancho de columnas
+            worksheet['!cols'] = [
+                { wch: 18 }, { wch: 30 }, { wch: 20 }, { wch: 10 },
+                { wch: 20 }, { wch: 12 }, { wch: 15 }, { wch: 15 },
+                { wch: 10 }, { wch: 25 }, { wch: 15 }, { wch: 12 }, { wch: 12 }
+            ];
+
+            const dateStr = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(workbook, `Registro_Impresiones_${dateStr}.xlsx`);
+        });
+
+        // Botón Limpiar Formulario
+        document.getElementById('resetFormBtn').addEventListener('click', () => {
+            if (confirm('¿Estás seguro de que deseas limpiar todo el formulario?')) {
+                form.reset();
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                document.getElementById('job_datetime').value = getLocalDatetimeString();
+                // Asegurar que el radio de sustrato vuelva a NO
+                document.querySelector('input[name="has_substrate"][value="false"]').checked = true;
+                currentStep = 0;
+                updateSteps();
+            }
+        });
+
+        // Renderizado inicial
+        renderJobs();
+    </script>
+</body>
+
+</html>
