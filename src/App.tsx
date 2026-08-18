@@ -1,8 +1,11 @@
 import { KioskPage } from './pages/KioskPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 function App() {
   return (
-    <KioskPage />
+    <ErrorBoundary>
+      <KioskPage />
+    </ErrorBoundary>
   );
 }
 

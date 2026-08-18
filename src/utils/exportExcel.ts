@@ -1,10 +1,11 @@
 import * as XLSX from 'xlsx-js-style';
 import type { PrintJob } from '../types';
-import { format } from 'date-fns';
+import { formatJobDate } from './dates';
 
 export const exportToExcel = (jobs: PrintJob[]) => {
+    try {
     const data = jobs.map(job => ({
-        'Fecha y Hora': format(new Date(job.job_datetime), 'yyyy-MM-dd HH:mm'),
+        'Fecha y Hora': formatJobDate(job.job_datetime, 'yyyy-MM-dd HH:mm'),
         'Trabajo': job.job_name,
         'Usuario': job.user_name,
         'Sustrato': job.has_substrate ? 'Sí' : 'No',
@@ -62,5 +63,9 @@ export const exportToExcel = (jobs: PrintJob[]) => {
         { wch: 12 }, // Guillotina
     ];
 
-    XLSX.writeFile(workbook, `Registro_Impresiones_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    XLSX.writeFile(workbook, `Registro_Impresiones_${formatJobDate(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    } catch (error) {
+        console.error('Error al generar Excel:', error);
+        throw error;
+    }
 };

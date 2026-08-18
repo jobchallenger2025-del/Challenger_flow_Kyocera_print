@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import type { PrintJob } from '../types';
-import { format } from 'date-fns';
+import { toDatetimeLocalValue } from '../utils/dates';
 import { BookOpen, Scissors, Mail, PartyPopper } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SignaturePad } from './SignaturePad';
@@ -18,7 +18,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     const [currentStep, setCurrentStep] = React.useState(0);
     const { register, handleSubmit, reset, setValue, formState: { errors }, trigger } = useForm<PrintJob>({
         defaultValues: {
-            job_datetime: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
+            job_datetime: toDatetimeLocalValue(),
             paper_type: 'bond',
             paper_size: 'carta',
             has_substrate: false,
@@ -33,33 +33,39 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
             alert('Por favor, firme el registro antes de continuar');
             return;
         }
-        await onSubmit(data);
 
-        // Trigger Enhanced Festive Confetti (Full screen colorful)
-        const duration = 3 * 1000;
-        const animationEnd = Date.now() + duration;
+        try {
+            await onSubmit(data);
+        } catch {
+            return;
+        }
 
-        const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
+        try {
+            const duration = 3 * 1000;
+            const animationEnd = Date.now() + duration;
+            const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 
-        const interval: any = setInterval(function () {
-            const timeLeft = animationEnd - Date.now();
+            const interval = window.setInterval(function () {
+                const timeLeft = animationEnd - Date.now();
 
-            if (timeLeft <= 0) {
-                return clearInterval(interval);
-            }
+                if (timeLeft <= 0) {
+                    window.clearInterval(interval);
+                    return;
+                }
 
-            const particleCount = 40;
-            // Multiple bursts with random origins and vibrant colors
-            confetti({
-                particleCount,
-                startVelocity: 30,
-                spread: 360,
-                ticks: 60,
-                zIndex: 100,
-                origin: { x: randomInRange(0.1, 0.9), y: Math.random() - 0.2 },
-                colors: ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffffff', '#273a75']
-            });
-        }, 200);
+                confetti({
+                    particleCount: 40,
+                    startVelocity: 30,
+                    spread: 360,
+                    ticks: 60,
+                    zIndex: 100,
+                    origin: { x: randomInRange(0.1, 0.9), y: Math.random() - 0.2 },
+                    colors: ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffffff', '#273a75']
+                });
+            }, 200);
+        } catch (error) {
+            console.error('No se pudo mostrar la animación de éxito:', error);
+        }
 
         setShowSuccess(true);
         setTimeout(() => {
@@ -68,7 +74,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
         }, 4000);
 
         reset({
-            job_datetime: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
+            job_datetime: toDatetimeLocalValue(),
             job_name: '',
             user_name: '',
             cost_center: '',
@@ -86,17 +92,22 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     };
 
     const nextStep = async () => {
-        const fields: (keyof PrintJob)[][] = [
-            ['job_datetime', 'job_name'],
-            ['user_name', 'area'],
-            ['cost_center', 'quantity'],
-            ['paper_type', 'paper_size', 'has_substrate'],
-            ['borrow_pantonera', 'borrow_guillotina', 'user_email'],
-            ['signature']
-        ];
+        try {
+            const fields: (keyof PrintJob)[][] = [
+                ['job_datetime', 'job_name'],
+                ['user_name', 'area'],
+                ['cost_center', 'quantity'],
+                ['paper_type', 'paper_size', 'has_substrate'],
+                ['borrow_pantonera', 'borrow_guillotina', 'user_email'],
+                ['signature']
+            ];
 
-        const isStepValid = await trigger(fields[currentStep]);
-        if (isStepValid) {
+            const isStepValid = await trigger(fields[currentStep] || []);
+            if (isStepValid) {
+                setCurrentStep((prev) => Math.min(prev + 1, 5));
+            }
+        } catch (error) {
+            console.error('Error al avanzar de paso:', error);
             setCurrentStep((prev) => Math.min(prev + 1, 5));
         }
     };
@@ -108,7 +119,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     const handleClearForm = () => {
         if (window.confirm('¿Estás seguro de que deseas limpiar todo el formulario?')) {
             reset({
-                job_datetime: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
+                job_datetime: toDatetimeLocalValue(),
                 job_name: '',
                 user_name: '',
                 cost_center: '',
@@ -156,12 +167,9 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                 </div>
 
                 <form onSubmit={handleSubmit(handleFormSubmit)} className="flex-1 flex flex-col justify-between relative mt-4">
-                    <div className="relative flex-1 min-h-[300px]">
+                    <div className="flex-1 min-h-[300px]">
                         {/* Step 0: Job Info */}
-                        <div className={`absolute top-0 left-0 w-full transition-all duration-500 ease-out origin-bottom-left ${currentStep === 0 ? 'opacity-100 translate-x-0 scale-100 rotate-0 z-10 pointer-events-auto' :
-                                0 < currentStep ? 'opacity-0 -translate-x-[120%] -rotate-12 scale-95 z-0 pointer-events-none' :
-                                    'opacity-0 translate-y-16 scale-90 z-0 pointer-events-none'
-                            }`}>
+                        <div className={currentStep === 0 ? 'block' : 'hidden'}>
                             <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Identificación del Trabajo</h3>
                             <div className="space-y-4">
                                 <div>
@@ -186,10 +194,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                         </div>
 
                         {/* Step 1: User Info */}
-                        <div className={`absolute top-0 left-0 w-full transition-all duration-500 ease-out origin-bottom-left ${currentStep === 1 ? 'opacity-100 translate-x-0 scale-100 rotate-0 z-10 pointer-events-auto' :
-                                1 < currentStep ? 'opacity-0 -translate-x-[120%] -rotate-12 scale-95 z-0 pointer-events-none' :
-                                    'opacity-0 translate-y-16 scale-90 z-0 pointer-events-none'
-                            }`}>
+                        <div className={currentStep === 1 ? 'block' : 'hidden'}>
                             <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Identificación de Usuario</h3>
                             <div className="space-y-4">
                                 <div>
@@ -216,10 +221,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                         </div>
 
                         {/* Step 2: Cost & Quantity */}
-                        <div className={`absolute top-0 left-0 w-full transition-all duration-500 ease-out origin-bottom-left ${currentStep === 2 ? 'opacity-100 translate-x-0 scale-100 rotate-0 z-10 pointer-events-auto' :
-                                2 < currentStep ? 'opacity-0 -translate-x-[120%] -rotate-12 scale-95 z-0 pointer-events-none' :
-                                    'opacity-0 translate-y-16 scale-90 z-0 pointer-events-none'
-                            }`}>
+                        <div className={currentStep === 2 ? 'block' : 'hidden'}>
                             <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Costos y Cantidad</h3>
                             <div className="space-y-4">
                                 <div>
@@ -239,6 +241,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                         placeholder="1"
                                         {...register('quantity', {
                                             required: 'La cantidad es obligatoria',
+                                            valueAsNumber: true,
                                             min: { value: 1, message: 'Mínimo 1' },
                                             max: { value: 999, message: 'Máximo 999' }
                                         })}
@@ -250,10 +253,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                         </div>
 
                         {/* Step 3: Paper Details */}
-                        <div className={`absolute top-0 left-0 w-full transition-all duration-500 ease-out origin-bottom-left ${currentStep === 3 ? 'opacity-100 translate-x-0 scale-100 rotate-0 z-10 pointer-events-auto' :
-                                3 < currentStep ? 'opacity-0 -translate-x-[120%] -rotate-12 scale-95 z-0 pointer-events-none' :
-                                    'opacity-0 translate-y-16 scale-90 z-0 pointer-events-none'
-                            }`}>
+                        <div className={currentStep === 3 ? 'block' : 'hidden'}>
                             <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Detalles de Papel</h3>
                             <div className="space-y-4">
                                 <div className="grid grid-cols-2 gap-4">
@@ -311,10 +311,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                         </div>
 
                         {/* Step 4: Tools & Email */}
-                        <div className={`absolute top-0 left-0 w-full transition-all duration-500 ease-out origin-bottom-left ${currentStep === 4 ? 'opacity-100 translate-x-0 scale-100 rotate-0 z-10 pointer-events-auto' :
-                                4 < currentStep ? 'opacity-0 -translate-x-[120%] -rotate-12 scale-95 z-0 pointer-events-none' :
-                                    'opacity-0 translate-y-16 scale-90 z-0 pointer-events-none'
-                            }`}>
+                        <div className={currentStep === 4 ? 'block' : 'hidden'}>
                             <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Préstamo y Notificación</h3>
                             <div className="space-y-6">
                                 <div className="bg-blue-900/40 p-5 rounded-2xl border border-blue-800/50">
@@ -369,10 +366,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                         </div>
 
                         {/* Step 5: Signature */}
-                        <div className={`absolute top-0 left-0 w-full transition-all duration-500 ease-out origin-bottom-left ${currentStep === 5 ? 'opacity-100 translate-x-0 scale-100 rotate-0 z-10 pointer-events-auto' :
-                                5 < currentStep ? 'opacity-0 -translate-x-[120%] -rotate-12 scale-95 z-0 pointer-events-none' :
-                                    'opacity-0 translate-y-16 scale-90 z-0 pointer-events-none'
-                            }`}>
+                        <div className={currentStep === 5 ? 'block' : 'hidden'}>
                             <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Autorización Final</h3>
                             <div className="space-y-4">
                                 <SignaturePad ref={signaturePadRef} onChange={(val) => setValue('signature', val || '')} />

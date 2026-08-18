@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import type { PrintJob } from '../types';
-import { format } from 'date-fns';
 import { Download, Mail, ChevronRight, History } from 'lucide-react';
 import { exportToExcel } from '../utils/exportExcel';
+import { formatJobDate } from '../utils/dates';
 
 interface HistoryPanelProps {
     jobs: PrintJob[];
@@ -16,7 +16,12 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({ jobs, isOpen, onClos
     const [email, setEmail] = useState('');
 
     const handleExport = () => {
-        exportToExcel(jobs);
+        try {
+            exportToExcel(jobs);
+        } catch (error) {
+            console.error('Error al exportar Excel:', error);
+            alert('No se pudo descargar el Excel. Inténtalo de nuevo.');
+        }
     };
 
     const handleEmailSubmit = (e: React.FormEvent) => {
@@ -101,7 +106,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({ jobs, isOpen, onClos
 
                 {/* Table/List View */}
                 <div className="flex-1 overflow-y-auto p-5">
-                    {jobs.length === 0 ? (
+                    {!isOpen ? null : jobs.length === 0 ? (
                         <div className="text-center text-gray-500 mt-10 py-10 bg-white rounded-xl border border-dashed">
                             <History className="mx-auto h-12 w-12 text-gray-300 mb-3" />
                             <p>No hay registros de impresión.</p>
@@ -113,7 +118,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({ jobs, isOpen, onClos
                                     <div className="flex justify-between items-start mb-2">
                                         <h3 className="font-semibold text-gray-800 text-lg leading-tight">{job.job_name}</h3>
                                         <span className="text-xs font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md whitespace-nowrap ml-2">
-                                            {format(new Date(job.job_datetime), 'dd/MMM HH:mm')}
+                                            {formatJobDate(job.job_datetime, 'dd/MMM HH:mm')}
                                         </span>
                                     </div>
                                     <div className="grid grid-cols-2 gap-x-2 gap-y-3 text-sm text-gray-600 mt-4">

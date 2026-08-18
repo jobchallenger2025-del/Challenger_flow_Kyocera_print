@@ -44,12 +44,16 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(({
     const stopDrawing = () => {
         setIsDrawing(false);
         const canvas = canvasRef.current;
-        if (canvas) {
-            // Check if canvas is empty (simplified check)
+        if (!canvas) return;
+
+        try {
             const ctx = canvas.getContext('2d');
             const data = ctx?.getImageData(0, 0, canvas.width, canvas.height).data;
             const isEmpty = data ? !data.some(channel => channel !== 0) : true;
             onChange(isEmpty ? null : canvas.toDataURL());
+        } catch (error) {
+            console.error('No se pudo leer la firma:', error);
+            onChange(null);
         }
     };
 
