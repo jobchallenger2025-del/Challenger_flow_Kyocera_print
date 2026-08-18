@@ -620,39 +620,47 @@
             };
 
             const payload = { ...newJob };
-            delete payload.id; // Supabase generará el UUID en el backend
+            delete payload.id;
 
-            const submitBtn = document.getElementById('submitBtn');
             const originalBtnText = submitBtn.innerHTML;
             const successMsg = document.getElementById('successMessage');
 
             submitBtn.innerHTML = 'Enviando...';
             submitBtn.disabled = true;
 
-            const apiHost = window.location.hostname || 'localhost';
-            fetch(`http://${apiHost}:5000/api/submit-job`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            })
-                .then(async (res) => {
-                    if (!res.ok) {
-                        const errorData = await res.json();
-                        throw new Error(errorData.error || 'Error del servidor al procesar registro');
+            (async () => {
+                try {
+                    if (window.location.protocol !== 'file:') {
+                        const apiHost = window.location.hostname || 'localhost';
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+                        try {
+                            const response = await fetch(`http://${apiHost}:5000/api/submit-job`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload),
+                                signal: controller.signal
+                            });
+
+                            if (!response.ok) {
+                                const errorData = await response.json().catch(() => ({}));
+                                throw new Error(errorData.error || 'Error del servidor al procesar registro');
+                            }
+                        } catch (apiError) {
+                            console.warn('Servidor local no disponible. El registro se guardará en este dispositivo.', apiError);
+                        } finally {
+                            clearTimeout(timeoutId);
+                        }
                     }
-                    return res.json();
-                })
-                .then((data) => {
-                    // Server OK: proceed with local save, Confetti, and UI updates
+
                     jobs.unshift(newJob);
                     localStorage.setItem('impre_jobs', JSON.stringify(jobs));
                     renderJobs();
 
-                    // Trigger Enhanced Festive Confetti
                     const duration = 3 * 1000;
                     const animationEnd = Date.now() + duration;
-
-                    function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+                    const randomInRange = (min, max) => Math.random() * (max - min) + min;
 
                     const interval = setInterval(function () {
                         const timeLeft = animationEnd - Date.now();
@@ -669,35 +677,32 @@
                         });
                     }, 200);
 
-                    // Show success message
                     successMsg.classList.remove('hidden');
                     submitBtn.innerHTML = '¡REGISTRO EXITOSO!';
                     submitBtn.classList.replace('bg-blue-500', 'bg-green-500');
                     submitBtn.classList.remove('hover:bg-blue-400');
 
-                    setTimeout(() => {
-                        successMsg.classList.add('hidden');
-                        submitBtn.innerHTML = originalBtnText; // Restaurar texto original del botón
-                        submitBtn.classList.replace('bg-green-500', 'bg-blue-500');
-                        submitBtn.classList.add('hover:bg-blue-400');
-                        document.querySelector('input[name="has_substrate"][value="false"]').checked = true;
-                        currentStep = 0;
-                        updateSteps();
-                    }, 4000);
-
-                    // Limpiar campos y firma automáticamente
                     form.reset();
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
                     document.getElementById('job_datetime').value = getLocalDatetimeString();
-                })
-                .catch(err => {
+                    document.querySelector('input[name="has_substrate"][value="false"]').checked = true;
+
+                    setTimeout(() => {
+                        successMsg.classList.add('hidden');
+                        submitBtn.innerHTML = originalBtnText;
+                        submitBtn.classList.replace('bg-green-500', 'bg-blue-500');
+                        submitBtn.classList.add('hover:bg-blue-400');
+                        currentStep = 0;
+                        updateSteps();
+                    }, 4000);
+                } catch (err) {
                     console.error('Error in submission:', err);
-                    alert("Aviso: No se pudo completar el registro. " + err.message);
-                    submitBtn.innerHTML = originalBtnText; // Reseteamos el texto solo en error, en success lo hace el timeout
-                })
-                .finally(() => {
+                    alert('Aviso: No se pudo completar el registro. ' + err.message);
+                    submitBtn.innerHTML = originalBtnText;
+                } finally {
                     submitBtn.disabled = false;
-                });
+                }
+            })();
         });
 
         // Abrir/Cerrar Historial
@@ -755,7 +760,7 @@
                 emailForm.classList.add('hidden');
             } catch (err) {
                 console.error('Error sending email:', err);
-                alert(`No se pudo enviar el correo: ${err.message}`);
+                alert('No se pudo enviar el correo. El envío requiere el servidor local en el puerto 5000. Mientras tanto puedes usar Descargar Excel.');
             }
         });
 

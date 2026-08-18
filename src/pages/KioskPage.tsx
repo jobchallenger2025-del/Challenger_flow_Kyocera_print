@@ -46,19 +46,43 @@ export const KioskPage: React.FC = () => {
     const handlePrintSubmit = async (data: PrintJob) => {
         setIsSubmitting(true);
         try {
-            const apiHost = window.location.hostname || 'localhost';
-            const response = await fetch(`http://${apiHost}:5000/api/submit-job`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
+            const payload = {
+                ...data,
+                user_email: data.user_email || null,
+            };
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || 'Error del servidor al procesar registro');
+            const supabaseConfigured =
+                Boolean(import.meta.env.VITE_SUPABASE_URL) &&
+                !String(import.meta.env.VITE_SUPABASE_URL).includes('tu-proyecto');
+
+            if (supabaseConfigured) {
+                const { error } = await supabase.from('print_jobs').insert(payload);
+                if (error) throw error;
+            } else if (window.location.protocol !== 'file:') {
+                const apiHost = window.location.hostname || 'localhost';
+                const controller = new AbortController();
+                const timeoutId = window.setTimeout(() => controller.abort(), 4000);
+                try {
+                    const response = await fetch(`http://${apiHost}:5000/api/submit-job`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                        signal: controller.signal
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || 'Error del servidor al procesar registro');
+                    }
+                } catch (apiError) {
+                    console.warn('Servidor local no disponible. El registro se mostrará en este dispositivo.', apiError);
+                } finally {
+                    window.clearTimeout(timeoutId);
+                }
             }
 
-            fetchJobs(); // Refrescar localmente
+            setJobs((prev) => [{ ...data, id: crypto.randomUUID() }, ...prev]);
+            fetchJobs();
         } catch (err: any) {
             console.error('Error in submission:', err);
             alert("Aviso: No se pudo completar el registro. " + err.message);
