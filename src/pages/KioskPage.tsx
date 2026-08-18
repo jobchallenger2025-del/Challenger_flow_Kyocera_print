@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { PrintForm } from '../components/PrintForm';
 import { HistoryPanel } from '../components/HistoryPanel';
 import type { PrintJob } from '../types';
-import { supabase } from '../services/supabase';
+import { savePrintJob, subscribePrintJobs } from '../services/firebase';
 import { History, Printer } from 'lucide-react';
 
 export const KioskPage: React.FC = () => {
@@ -11,82 +11,18 @@ export const KioskPage: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
-        fetchJobs();
-
-        // Set up realtime subscription
-        const subscription = supabase
-            .channel('public:print_jobs')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'print_jobs' }, () => {
-                fetchJobs();
-            })
-            .subscribe();
-
-        return () => {
-            supabase.removeChannel(subscription);
-        };
+        const unsubscribe = subscribePrintJobs(setJobs);
+        return () => unsubscribe();
     }, []);
-
-    const fetchJobs = async () => {
-        try {
-            const { data, error } = await supabase
-                .from('print_jobs')
-                .select('*')
-                .order('job_datetime', { ascending: false });
-
-            if (error) {
-                console.warn('Supabase fetch error (quizás no está configurado aún):', error);
-                return;
-            }
-            setJobs(data || []);
-        } catch (err) {
-            console.error('Error fetching jobs:', err);
-        }
-    };
 
     const handlePrintSubmit = async (data: PrintJob) => {
         setIsSubmitting(true);
         try {
-            const payload = {
-                ...data,
-                user_email: data.user_email || null,
-            };
-
-            const supabaseConfigured =
-                Boolean(import.meta.env.VITE_SUPABASE_URL) &&
-                !String(import.meta.env.VITE_SUPABASE_URL).includes('tu-proyecto');
-
-            if (supabaseConfigured) {
-                const { error } = await supabase.from('print_jobs').insert(payload);
-                if (error) throw error;
-            } else if (window.location.protocol !== 'file:') {
-                const apiHost = window.location.hostname || 'localhost';
-                const controller = new AbortController();
-                const timeoutId = window.setTimeout(() => controller.abort(), 4000);
-                try {
-                    const response = await fetch(`http://${apiHost}:5000/api/submit-job`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload),
-                        signal: controller.signal
-                    });
-
-                    if (!response.ok) {
-                        const errorData = await response.json().catch(() => ({}));
-                        throw new Error(errorData.error || 'Error del servidor al procesar registro');
-                    }
-                } catch (apiError) {
-                    console.warn('Servidor local no disponible. El registro se mostrará en este dispositivo.', apiError);
-                } finally {
-                    window.clearTimeout(timeoutId);
-                }
-            }
-
-            setJobs((prev) => [{ ...data, id: crypto.randomUUID() }, ...prev]);
-            fetchJobs();
+            await savePrintJob(data);
         } catch (err: any) {
             console.error('Error in submission:', err);
-            alert("Aviso: No se pudo completar el registro. " + err.message);
-            throw err; // Evita que se muestre mensaje de éxito en UI
+            alert('Aviso: No se pudo completar el registro. ' + (err?.message || 'Error de Firebase'));
+            throw err;
         } finally {
             setIsSubmitting(false);
         }

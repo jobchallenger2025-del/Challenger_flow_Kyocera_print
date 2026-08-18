@@ -13,6 +13,9 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <!-- Confetti -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <style>
         body {
             font-family: system-ui, -apple-system, sans-serif;
@@ -394,8 +397,68 @@
         // Inicializar iconos
         lucide.createIcons();
 
-        // Estado y Almacenamiento Local (Simulando Base de Datos)
+        const firebaseConfig = {
+            apiKey: 'AIzaSyC8iFWIxnw-8xKPNSZOVGdTACA17KUoJyc',
+            authDomain: 'challenger-publicidad.firebaseapp.com',
+            projectId: 'challenger-publicidad',
+            storageBucket: 'challenger-publicidad.firebasestorage.app',
+            messagingSenderId: '437689830781',
+            appId: '1:437689830781:web:e5a605a81ce11f42f99014',
+            measurementId: 'G-47HYY7VREW'
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const PRINTS_COLLECTION = 'ChallengerFlow_Impresiones';
+
         let jobs = JSON.parse(localStorage.getItem('impre_jobs')) || [];
+
+        function toFirestorePayload(job) {
+            return {
+                fechaHora: job.job_datetime,
+                trabajo: job.job_name,
+                usuario: job.user_name,
+                sustrato: Boolean(job.has_substrate),
+                tipoPapel: job.paper_type,
+                tamano: job.paper_size,
+                area: job.area,
+                centroCostos: job.cost_center,
+                cantidad: Number(job.quantity) || 0,
+                email: job.user_email || '',
+                firma: job.signature || '',
+                pantonera: Boolean(job.borrow_pantonera),
+                guillotina: Boolean(job.borrow_guillotina)
+            };
+        }
+
+        function fromFirestoreDoc(doc) {
+            const data = doc.data() || {};
+            return {
+                id: doc.id,
+                job_datetime: data.fechaHora || '',
+                job_name: data.trabajo || '',
+                user_name: data.usuario || '',
+                has_substrate: Boolean(data.sustrato),
+                paper_type: data.tipoPapel || '',
+                paper_size: data.tamano || '',
+                area: data.area || '',
+                cost_center: data.centroCostos || '',
+                quantity: Number(data.cantidad) || 0,
+                user_email: data.email || '',
+                signature: data.firma || '',
+                borrow_pantonera: Boolean(data.pantonera),
+                borrow_guillotina: Boolean(data.guillotina)
+            };
+        }
+
+        async function loadJobsFromFirestore() {
+            const snapshot = await db.collection(PRINTS_COLLECTION).get();
+            jobs = snapshot.docs
+                .map(fromFirestoreDoc)
+                .sort((a, b) => new Date(b.job_datetime).getTime() - new Date(a.job_datetime).getTime());
+            localStorage.setItem('impre_jobs', JSON.stringify(jobs));
+            renderJobs();
+        }
 
         // Elementos del DOM
         const form = document.getElementById('printForm');
@@ -505,7 +568,8 @@
                     </div>
                     <div class="grid grid-cols-2 gap-x-2 gap-y-3 text-sm text-gray-600 mt-4">
                         <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Usuario</span> <span class="font-medium text-gray-800">${job.user_name}</span></div>
-                        <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Área/Cant.</span> <span class="font-medium text-gray-800">${job.area} (${job.quantity})</span></div>
+                        <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Área</span> <span class="font-medium text-gray-800">${job.area}</span></div>
+                        <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Núm. Impresiones</span> <span class="font-medium text-gray-800">${job.quantity}</span></div>
                         <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Centro Costos</span> <span class="font-medium text-gray-800">${job.cost_center}</span></div>
                         ${job.user_email ? `<div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Email</span> <span class="font-medium text-gray-800 truncate" title="${job.user_email}">${job.user_email}</span></div>` : ''}
                         <div class="flex flex-col"><span class="text-xs text-gray-400 font-medium uppercase tracking-wider">Papel</span> <span class="font-medium text-gray-800 capitalize">${job.paper_size} ${job.paper_type !== 'otro' ? `(${job.paper_type})` : ''}</span></div>
@@ -619,9 +683,6 @@
                 signature: canvas.toDataURL()
             };
 
-            const payload = { ...newJob };
-            delete payload.id;
-
             const originalBtnText = submitBtn.innerHTML;
             const successMsg = document.getElementById('successMessage');
 
@@ -630,33 +691,8 @@
 
             (async () => {
                 try {
-                    if (window.location.protocol !== 'file:') {
-                        const apiHost = window.location.hostname || 'localhost';
-                        const controller = new AbortController();
-                        const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-                        try {
-                            const response = await fetch(`http://${apiHost}:5000/api/submit-job`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify(payload),
-                                signal: controller.signal
-                            });
-
-                            if (!response.ok) {
-                                const errorData = await response.json().catch(() => ({}));
-                                throw new Error(errorData.error || 'Error del servidor al procesar registro');
-                            }
-                        } catch (apiError) {
-                            console.warn('Servidor local no disponible. El registro se guardará en este dispositivo.', apiError);
-                        } finally {
-                            clearTimeout(timeoutId);
-                        }
-                    }
-
-                    jobs.unshift(newJob);
-                    localStorage.setItem('impre_jobs', JSON.stringify(jobs));
-                    renderJobs();
+                    await db.collection(PRINTS_COLLECTION).add(toFirestorePayload(newJob));
+                    await loadJobsFromFirestore();
 
                     const duration = 3 * 1000;
                     const animationEnd = Date.now() + duration;
@@ -827,8 +863,11 @@
             }
         });
 
-        // Renderizado inicial
+        // Renderizado inicial y sincronización con Firebase
         renderJobs();
+        loadJobsFromFirestore().catch((err) => {
+            console.warn('No se pudo cargar el historial desde Firebase:', err);
+        });
     </script>
 </body>
 
