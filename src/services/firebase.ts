@@ -32,6 +32,7 @@ function getDb() {
 export type FirestorePrintJob = {
     fechaHora: string;
     trabajo: string;
+    empresa?: string;
     usuario: string;
     sustrato: boolean;
     tipoPapel: string;
@@ -72,6 +73,7 @@ export function toFirestorePrintJob(data: PrintJob): FirestorePrintJob {
     return {
         fechaHora: asFechaHora(data.job_datetime),
         trabajo: asString(data.job_name),
+        empresa: asString(data.company, 'CHALLENGER'),
         usuario: asString(data.user_name),
         sustrato: asBoolean(data.has_substrate),
         tipoPapel: asString(data.paper_type),
@@ -92,6 +94,7 @@ export function fromFirestorePrintJob(id: string, data: Record<string, unknown> 
         id,
         job_datetime: asFechaHora(record.fechaHora),
         job_name: asString(record.trabajo),
+        company: asString(record.empresa || record.company, 'CHALLENGER'),
         user_name: asString(record.usuario),
         has_substrate: asBoolean(record.sustrato),
         paper_type: asString(record.tipoPapel),

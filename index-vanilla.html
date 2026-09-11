@@ -135,6 +135,27 @@
                                     <input type="text" id="job_name" placeholder="Ej: Volantes Marzo" required
                                         class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium" />
                                 </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-blue-100/80 mb-2">Empresa:</label>
+                                    <input type="hidden" id="company" name="company" value="" required />
+                                    <div class="flex items-center justify-between gap-3 pt-1">
+                                        <!-- Option Challenger -->
+                                        <button type="button" onclick="selectCompany('CHALLENGER')" class="flex-1 flex items-center gap-2.5 p-1 rounded-xl transition-all cursor-pointer select-none text-left">
+                                            <div id="check-box-challenger" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white flex items-center justify-center transition-all duration-150 shadow-sm shrink-0">
+                                                <span id="check-icon-challenger" class="hidden text-[#1e3a8a] text-xl font-black">✓</span>
+                                            </div>
+                                            <img src="./Empresa/challenger.svg" alt="Challenger" class="h-3.5 sm:h-4 w-auto max-w-[100px] sm:max-w-[120px]" />
+                                        </button>
+                                        <!-- Option Lemco -->
+                                        <button type="button" onclick="selectCompany('LEMCO')" class="flex-1 flex items-center gap-2.5 p-1 rounded-xl transition-all cursor-pointer select-none text-left">
+                                            <div id="check-box-lemco" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white flex items-center justify-center transition-all duration-150 shadow-sm shrink-0">
+                                                <span id="check-icon-lemco" class="hidden text-[#1e3a8a] text-xl font-black">✓</span>
+                                            </div>
+                                            <img src="./Empresa/lemco.svg" alt="Lemco Grupo Empresarial" class="h-7 sm:h-8 w-auto max-w-[100px] sm:max-w-[120px]" />
+                                        </button>
+                                    </div>
+                                    <p id="company-error" class="hidden text-red-300 text-xs mt-2">Por favor selecciona la empresa</p>
+                                </div>
                             </div>
                         </div>
 
@@ -266,9 +287,15 @@
                                         <i data-lucide="mail" class="w-4 h-4 text-blue-300"></i>
                                         <label class="text-sm font-bold">Enviar Reporte Certificado</label>
                                     </div>
-                                    <input type="email" id="user_email" placeholder="tu-correo@challenger.co"
-                                        pattern=".+@challenger\.co" title="Solo correos @challenger.co"
-                                        class="w-full px-4 py-3 border border-blue-800/50 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none text-sm bg-gray-100 text-gray-800 placeholder-gray-400 font-medium" />
+                                    <input type="hidden" id="user_email" />
+                                    <div class="flex items-stretch gap-2.5">
+                                        <input type="text" id="email_prefix" placeholder="tu-correo@"
+                                            class="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none text-sm bg-gray-100 text-gray-800 placeholder-gray-400 font-medium" />
+                                        <div id="email_domain_badge"
+                                            class="px-5 py-3 bg-[#0284c7] text-white font-bold text-sm rounded-xl flex items-center justify-center shadow-md select-none shrink-0 tracking-wide min-w-[130px]">
+                                            challenger.co
+                                        </div>
+                                    </div>
                                     <p class="text-[10px] text-blue-200/60 mt-2 italic font-medium">
                                         * Copia automática a daniel.angulo@challenger.co
                                     </p>
@@ -417,6 +444,7 @@
             return {
                 fechaHora: job.job_datetime,
                 trabajo: job.job_name,
+                empresa: job.company || 'CHALLENGER',
                 usuario: job.user_name,
                 sustrato: Boolean(job.has_substrate),
                 tipoPapel: job.paper_type,
@@ -437,6 +465,7 @@
                 id: doc.id,
                 job_datetime: data.fechaHora || '',
                 job_name: data.trabajo || '',
+                company: data.empresa || data.company || 'CHALLENGER',
                 user_name: data.usuario || '',
                 has_substrate: Boolean(data.sustrato),
                 paper_type: data.tipoPapel || '',
@@ -503,6 +532,62 @@
             `).join('');
         }
 
+        window.selectCompany = function(name) {
+            const companyInput = document.getElementById('company');
+            const currentVal = companyInput.value;
+            const newVal = currentVal === name ? '' : name;
+            companyInput.value = newVal;
+
+            const challengerBox = document.getElementById('check-box-challenger');
+            const challengerIcon = document.getElementById('check-icon-challenger');
+            const lemcoBox = document.getElementById('check-box-lemco');
+            const lemcoIcon = document.getElementById('check-icon-lemco');
+
+            if (newVal === 'CHALLENGER') {
+                challengerBox.classList.add('ring-2', 'ring-blue-400', 'scale-105');
+                challengerIcon.classList.remove('hidden');
+                lemcoBox.classList.remove('ring-2', 'ring-blue-400', 'scale-105');
+                lemcoIcon.classList.add('hidden');
+            } else if (newVal === 'LEMCO') {
+                lemcoBox.classList.add('ring-2', 'ring-blue-400', 'scale-105');
+                lemcoIcon.classList.remove('hidden');
+                challengerBox.classList.remove('ring-2', 'ring-blue-400', 'scale-105');
+                challengerIcon.classList.add('hidden');
+            } else {
+                challengerBox.classList.remove('ring-2', 'ring-blue-400', 'scale-105');
+                challengerIcon.classList.add('hidden');
+                lemcoBox.classList.remove('ring-2', 'ring-blue-400', 'scale-105');
+                lemcoIcon.classList.add('hidden');
+            }
+
+            const errorEl = document.getElementById('company-error');
+            if (errorEl) {
+                errorEl.classList.toggle('hidden', !!newVal);
+            }
+
+            const domainBadge = document.getElementById('email_domain_badge');
+            if (domainBadge) {
+                domainBadge.innerText = (newVal === 'LEMCO') ? 'Lemco.co' : 'challenger.co';
+            }
+            updateUserEmail();
+        };
+
+        function updateUserEmail() {
+            const prefixInput = document.getElementById('email_prefix');
+            const hiddenEmail = document.getElementById('user_email');
+            const companyInput = document.getElementById('company');
+            if (!prefixInput || !hiddenEmail) return;
+
+            const val = prefixInput.value.replace(/@.*$/, '').replace(/\s+/g, '');
+            const domain = (companyInput && companyInput.value === 'LEMCO') ? 'lemco.co' : 'challenger.co';
+            hiddenEmail.value = val ? `${val}@${domain}` : '';
+        }
+
+        document.getElementById('email_prefix')?.addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/@.*$/, '').replace(/\s+/g, '');
+            updateUserEmail();
+        });
+
         nextBtn.addEventListener('click', () => {
             // Basic validation
             const currentInputs = stepCards[currentStep].querySelectorAll('input[required], select[required]');
@@ -510,9 +595,17 @@
             currentInputs.forEach(input => {
                 if (!input.value) {
                     input.classList.add('border-red-500');
+                    if (input.id === 'company') {
+                        const err = document.getElementById('company-error');
+                        if (err) err.classList.remove('hidden');
+                    }
                     valid = false;
                 } else {
                     input.classList.remove('border-red-500');
+                    if (input.id === 'company') {
+                        const err = document.getElementById('company-error');
+                        if (err) err.classList.add('hidden');
+                    }
                 }
             });
 
@@ -561,7 +654,12 @@
                 return `
                 <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
                     <div class="flex justify-between items-start mb-2">
-                        <h3 class="font-semibold text-gray-800 text-lg leading-tight">${job.job_name}</h3>
+                        <div>
+                            <h3 class="font-semibold text-gray-800 text-lg leading-tight">${job.job_name}</h3>
+                            <span class="inline-block text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md mt-1">
+                                ${job.company || 'CHALLENGER'}
+                            </span>
+                        </div>
                         <span class="text-xs font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md whitespace-nowrap ml-2">
                             ${dateStr}
                         </span>
@@ -670,6 +768,7 @@
                 id: Date.now().toString(),
                 job_datetime: document.getElementById('job_datetime').value,
                 job_name: document.getElementById('job_name').value,
+                company: document.getElementById('company').value || 'CHALLENGER',
                 user_name: document.getElementById('user_name').value,
                 cost_center: document.getElementById('cost_center').value,
                 area: document.getElementById('area').value,
@@ -719,6 +818,10 @@
                     submitBtn.classList.remove('hover:bg-blue-400');
 
                     form.reset();
+                    selectCompany('');
+                    const pfx = document.getElementById('email_prefix');
+                    if (pfx) pfx.value = '';
+                    updateUserEmail();
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
                     document.getElementById('job_datetime').value = getLocalDatetimeString();
                     document.querySelector('input[name="has_substrate"][value="false"]').checked = true;
@@ -806,6 +909,7 @@
 
             const data = jobs.map(job => ({
                 'Fecha y Hora': job.job_datetime.replace('T', ' '),
+                'Empresa': job.company || 'CHALLENGER',
                 'Trabajo': job.job_name,
                 'Usuario': job.user_name,
                 'Sustrato': job.has_substrate ? 'Sí' : 'No',
@@ -854,6 +958,10 @@
         document.getElementById('resetFormBtn').addEventListener('click', () => {
             if (confirm('¿Estás seguro de que deseas limpiar todo el formulario?')) {
                 form.reset();
+                selectCompany('');
+                const pfx = document.getElementById('email_prefix');
+                if (pfx) pfx.value = '';
+                updateUserEmail();
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                 document.getElementById('job_datetime').value = getLocalDatetimeString();
                 // Asegurar que el radio de sustrato vuelva a NO

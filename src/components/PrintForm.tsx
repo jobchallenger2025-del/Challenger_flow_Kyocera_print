@@ -2,10 +2,12 @@ import React, { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import type { PrintJob } from '../types';
 import { toDatetimeLocalValue } from '../utils/dates';
-import { BookOpen, Scissors, Mail, PartyPopper } from 'lucide-react';
+import { BookOpen, Scissors, Mail, PartyPopper, Check } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SignaturePad } from './SignaturePad';
 import type { SignaturePadHandle } from './SignaturePad';
+import challengerLogo from '../assets/empresa/challenger.svg';
+import lemcoLogo from '../assets/empresa/lemco.svg';
 
 interface PrintFormProps {
     onSubmit: (data: PrintJob) => Promise<void>;
@@ -16,23 +18,39 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     const signaturePadRef = useRef<SignaturePadHandle>(null);
     const [showSuccess, setShowSuccess] = React.useState(false);
     const [currentStep, setCurrentStep] = React.useState(0);
-    const { register, handleSubmit, reset, setValue, formState: { errors }, trigger } = useForm<PrintJob>({
+    const [emailPrefix, setEmailPrefix] = React.useState('');
+    const { register, handleSubmit, reset, setValue, watch, formState: { errors }, trigger } = useForm<PrintJob>({
         defaultValues: {
             job_datetime: toDatetimeLocalValue(),
+            job_name: '',
+            company: '',
             paper_type: 'bond',
             paper_size: 'carta',
             has_substrate: false,
             quantity: 1,
+            user_email: '',
             borrow_pantonera: false,
             borrow_guillotina: false
         }
     });
+
+    const selectedCompany = watch('company');
+
+    React.useEffect(() => {
+        const cleanPrefix = emailPrefix.trim().replace(/@.*$/, '');
+        const domain = (selectedCompany === 'LEMCO') ? 'lemco.co' : 'challenger.co';
+        setValue('user_email', cleanPrefix ? `${cleanPrefix}@${domain}` : '', { shouldValidate: false });
+    }, [emailPrefix, selectedCompany, setValue]);
 
     const handleFormSubmit = async (data: PrintJob) => {
         if (!data.signature) {
             alert('Por favor, firme el registro antes de continuar');
             return;
         }
+
+        const domain = (data.company === 'LEMCO') ? 'lemco.co' : 'challenger.co';
+        const cleanPrefix = emailPrefix.trim().replace(/@.*$/, '');
+        data.user_email = cleanPrefix ? `${cleanPrefix}@${domain}` : '';
 
         try {
             await onSubmit(data);
@@ -73,9 +91,11 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
             setCurrentStep(0);
         }, 4000);
 
+        setEmailPrefix('');
         reset({
             job_datetime: toDatetimeLocalValue(),
             job_name: '',
+            company: '',
             user_name: '',
             cost_center: '',
             area: '',
@@ -94,7 +114,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     const nextStep = async () => {
         try {
             const fields: (keyof PrintJob)[][] = [
-                ['job_datetime', 'job_name'],
+                ['job_datetime', 'job_name', 'company'],
                 ['user_name', 'area'],
                 ['cost_center', 'quantity'],
                 ['paper_type', 'paper_size', 'has_substrate'],
@@ -118,9 +138,11 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
 
     const handleClearForm = () => {
         if (window.confirm('¿Estás seguro de que deseas limpiar todo el formulario?')) {
+            setEmailPrefix('');
             reset({
                 job_datetime: toDatetimeLocalValue(),
                 job_name: '',
+                company: '',
                 user_name: '',
                 cost_center: '',
                 area: '',
@@ -189,6 +211,69 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                         className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium"
                                     />
                                     {errors.job_name && <p className="text-red-300 text-xs mt-1">{errors.job_name.message}</p>}
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-blue-100/80 mb-2">Empresa:</label>
+                                    <input
+                                        type="hidden"
+                                        {...register('company', { required: 'Por favor seleccione una empresa' })}
+                                    />
+                                    <div className="flex items-center justify-between gap-3 pt-1">
+                                        {/* Challenger Option */}
+                                        <button
+                                            type="button"
+                                            onClick={() => setValue('company', selectedCompany === 'CHALLENGER' ? '' : 'CHALLENGER', { shouldValidate: true })}
+                                            className="flex-1 flex items-center gap-2.5 p-1 rounded-xl transition-all cursor-pointer select-none text-left"
+                                        >
+                                            <div
+                                                className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white flex items-center justify-center transition-all duration-150 shadow-sm shrink-0 ${
+                                                    selectedCompany === 'CHALLENGER'
+                                                        ? 'ring-2 ring-blue-400 shadow-md scale-105'
+                                                        : 'hover:bg-white/90 active:scale-95'
+                                                }`}
+                                            >
+                                                {selectedCompany === 'CHALLENGER' && (
+                                                    <Check className="w-6 h-6 text-[#1e3a8a] stroke-[3]" />
+                                                )}
+                                            </div>
+                                            <img
+                                                src={challengerLogo}
+                                                alt="Challenger"
+                                                className={`h-3.5 sm:h-4 w-auto max-w-[100px] sm:max-w-[120px] transition-opacity ${
+                                                    selectedCompany === 'CHALLENGER' ? 'opacity-100' : 'opacity-80 hover:opacity-100'
+                                                }`}
+                                            />
+                                        </button>
+
+                                        {/* Lemco Option */}
+                                        <button
+                                            type="button"
+                                            onClick={() => setValue('company', selectedCompany === 'LEMCO' ? '' : 'LEMCO', { shouldValidate: true })}
+                                            className="flex-1 flex items-center gap-2.5 p-1 rounded-xl transition-all cursor-pointer select-none text-left"
+                                        >
+                                            <div
+                                                className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white flex items-center justify-center transition-all duration-150 shadow-sm shrink-0 ${
+                                                    selectedCompany === 'LEMCO'
+                                                        ? 'ring-2 ring-blue-400 shadow-md scale-105'
+                                                        : 'hover:bg-white/90 active:scale-95'
+                                                }`}
+                                            >
+                                                {selectedCompany === 'LEMCO' && (
+                                                    <Check className="w-6 h-6 text-[#1e3a8a] stroke-[3]" />
+                                                )}
+                                            </div>
+                                            <img
+                                                src={lemcoLogo}
+                                                alt="LEMCO Grupo Empresarial"
+                                                className={`h-7 sm:h-8 w-auto max-w-[100px] sm:max-w-[120px] transition-opacity ${
+                                                    selectedCompany === 'LEMCO' ? 'opacity-100' : 'opacity-80 hover:opacity-100'
+                                                }`}
+                                            />
+                                        </button>
+                                    </div>
+                                    {errors.company && (
+                                        <p className="text-red-300 text-xs mt-2">{errors.company.message}</p>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -347,19 +432,32 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                         <label className="text-sm font-bold">Enviar Reporte Certificado</label>
                                     </div>
                                     <input
-                                        type="email"
-                                        placeholder="tu-correo@challenger.co"
+                                        type="hidden"
                                         {...register('user_email', {
-                                            pattern: {
-                                                value: /^[a-zA-Z0-9._%+-]+@challenger\.co$/,
-                                                message: 'Solo correos @challenger.co'
+                                            validate: (val) => {
+                                                if (!val) return true;
+                                                return /^[a-zA-Z0-9._%+-]+@(challenger|lemco)\.co$/i.test(val) || 'Formato de correo no válido';
                                             }
                                         })}
-                                        className="w-full px-4 py-3 border border-blue-800/50 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none text-sm bg-gray-100 text-gray-800 placeholder-gray-400 font-medium"
                                     />
+                                    <div className="flex items-stretch gap-2.5">
+                                        <input
+                                            type="text"
+                                            value={emailPrefix}
+                                            onChange={(e) => {
+                                                const val = e.target.value.replace(/@.*$/, '').replace(/\s+/g, '');
+                                                setEmailPrefix(val);
+                                            }}
+                                            placeholder="tu-correo@"
+                                            className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none text-sm bg-gray-100 text-gray-800 placeholder-gray-400 font-medium"
+                                        />
+                                        <div className="px-5 py-3 bg-[#0284c7] text-white font-bold text-sm rounded-xl flex items-center justify-center shadow-md select-none shrink-0 tracking-wide min-w-[130px]">
+                                            {selectedCompany === 'LEMCO' ? 'Lemco.co' : 'challenger.co'}
+                                        </div>
+                                    </div>
                                     {errors.user_email && <p className="text-red-300 text-[10px] mt-1.5">{errors.user_email.message}</p>}
                                     <p className="text-[10px] text-blue-200/60 mt-2 italic font-medium">
-                                        * Copia automática a daniel.angulo@challenger.co
+                                        * Copia automática a daniel.angulo@{selectedCompany === 'LEMCO' ? 'lemco.co' : 'challenger.co'}
                                     </p>
                                 </div>
                             </div>

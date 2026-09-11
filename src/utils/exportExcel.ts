@@ -6,6 +6,7 @@ export const exportToExcel = (jobs: PrintJob[]) => {
     try {
     const data = jobs.map(job => ({
         'Fecha y Hora': formatJobDate(job.job_datetime, 'yyyy-MM-dd HH:mm'),
+        'Empresa': job.company || 'CHALLENGER',
         'Trabajo': job.job_name,
         'Usuario': job.user_name,
         'Sustrato': job.has_substrate ? 'Sí' : 'No',
@@ -49,6 +50,7 @@ export const exportToExcel = (jobs: PrintJob[]) => {
     // Configuración de anchos de columna
     worksheet['!cols'] = [
         { wch: 18 }, // Fecha y Hora
+        { wch: 16 }, // Empresa
         { wch: 30 }, // Trabajo
         { wch: 20 }, // Usuario
         { wch: 10 }, // Sustrato

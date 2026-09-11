@@ -116,7 +116,12 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({ jobs, isOpen, onClos
                             {jobs.map((job, idx) => (
                                 <div key={job.id || idx} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
                                     <div className="flex justify-between items-start mb-2">
-                                        <h3 className="font-semibold text-gray-800 text-lg leading-tight">{job.job_name}</h3>
+                                        <div>
+                                            <h3 className="font-semibold text-gray-800 text-lg leading-tight">{job.job_name}</h3>
+                                            <span className="inline-block text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md mt-1">
+                                                {job.company || 'CHALLENGER'}
+                                            </span>
+                                        </div>
                                         <span className="text-xs font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md whitespace-nowrap ml-2">
                                             {formatJobDate(job.job_datetime, 'dd/MMM HH:mm')}
                                         </span>

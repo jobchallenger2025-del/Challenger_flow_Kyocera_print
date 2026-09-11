@@ -4,6 +4,7 @@ export interface PrintJob {
     job_datetime: string;
     job_name: string;
     user_name: string;
+    company?: string;
     has_substrate: boolean;
     paper_type: string;
     paper_size: string;
