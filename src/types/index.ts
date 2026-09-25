@@ -9,6 +9,7 @@ export interface PrintJob {
     paper_type: string;
     paper_size: string;
     cost_center: string;
+    cost_center_description?: string;
     area: string;
     quantity: number;
     user_email?: string;

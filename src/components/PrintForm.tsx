@@ -8,6 +8,7 @@ import { SignaturePad } from './SignaturePad';
 import type { SignaturePadHandle } from './SignaturePad';
 import challengerLogo from '../assets/empresa/challenger.svg';
 import lemcoLogo from '../assets/empresa/lemco.svg';
+import { loadCostCenters, findCostCenterDescription } from '../services/costCenters';
 
 interface PrintFormProps {
     onSubmit: (data: PrintJob) => Promise<void>;
@@ -19,6 +20,8 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     const [showSuccess, setShowSuccess] = React.useState(false);
     const [currentStep, setCurrentStep] = React.useState(0);
     const [emailPrefix, setEmailPrefix] = React.useState('');
+    const [costCenters, setCostCenters] = React.useState<any[]>([]);
+    const [costCenterDescription, setCostCenterDescription] = React.useState('');
     const { register, handleSubmit, reset, setValue, watch, formState: { errors }, trigger } = useForm<PrintJob>({
         defaultValues: {
             job_datetime: toDatetimeLocalValue(),
@@ -35,12 +38,32 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     });
 
     const selectedCompany = watch('company');
+    const costCenterValue = watch('cost_center');
 
     React.useEffect(() => {
         const cleanPrefix = emailPrefix.trim().replace(/@.*$/, '');
         const domain = (selectedCompany === 'LEMCO') ? 'lemco.co' : 'challenger.co';
         setValue('user_email', cleanPrefix ? `${cleanPrefix}@${domain}` : '', { shouldValidate: false });
     }, [emailPrefix, selectedCompany, setValue]);
+
+    React.useEffect(() => {
+        if (selectedCompany === 'CHALLENGER' || selectedCompany === 'LEMCO') {
+            loadCostCenters(selectedCompany).then(setCostCenters);
+        } else {
+            setCostCenters([]);
+        }
+    }, [selectedCompany]);
+
+    React.useEffect(() => {
+        if (costCenterValue && costCenters.length > 0) {
+            const description = findCostCenterDescription(costCenterValue, costCenters);
+            setCostCenterDescription(description);
+            setValue('cost_center_description', description);
+        } else {
+            setCostCenterDescription('');
+            setValue('cost_center_description', '');
+        }
+    }, [costCenterValue, costCenters, setValue]);
 
     const handleFormSubmit = async (data: PrintJob) => {
         if (!data.signature) {
@@ -92,12 +115,14 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
         }, 4000);
 
         setEmailPrefix('');
+        setCostCenterDescription('');
         reset({
             job_datetime: toDatetimeLocalValue(),
             job_name: '',
             company: '',
             user_name: '',
             cost_center: '',
+            cost_center_description: '',
             area: '',
             quantity: 1,
             paper_type: 'bond',
@@ -139,12 +164,14 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     const handleClearForm = () => {
         if (window.confirm('¿Estás seguro de que deseas limpiar todo el formulario?')) {
             setEmailPrefix('');
+            setCostCenterDescription('');
             reset({
                 job_datetime: toDatetimeLocalValue(),
                 job_name: '',
                 company: '',
                 user_name: '',
                 cost_center: '',
+                cost_center_description: '',
                 area: '',
                 quantity: 1,
                 paper_type: 'bond',
@@ -318,6 +345,16 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                         className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium"
                                     />
                                     {errors.cost_center && <p className="text-red-300 text-xs mt-1">{errors.cost_center.message}</p>}
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Descripción</label>
+                                    <input
+                                        type="text"
+                                        value={costCenterDescription}
+                                        readOnly
+                                        placeholder="Descripción del centro de costos"
+                                        className="w-full px-4 py-3 border border-gray-300 rounded-xl bg-blue-900/30 text-blue-100 font-medium opacity-80 cursor-not-allowed"
+                                    />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Cantidad de impresiones</label>
