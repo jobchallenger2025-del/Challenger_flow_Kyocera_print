@@ -11,6 +11,8 @@ export interface SignaturePadHandle {
 export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(({ onChange }, ref) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [isDrawing, setIsDrawing] = useState(false);
+    const lastX = useRef(0);
+    const lastY = useRef(0);
 
     useImperativeHandle(ref, () => ({
         clear: () => {
@@ -31,17 +33,49 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(({
         if (!ctx) return;
 
         ctx.strokeStyle = '#000';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
     }, []);
 
+    const getCoordinates = (e: React.MouseEvent | React.TouchEvent) => {
+        const canvas = canvasRef.current;
+        if (!canvas) return { x: 0, y: 0 };
+
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+
+        if ('touches' in e) {
+            return {
+                x: (e.touches[0].clientX - rect.left) * scaleX,
+                y: (e.touches[0].clientY - rect.top) * scaleY
+            };
+        } else {
+            return {
+                x: ((e as React.MouseEvent).clientX - rect.left) * scaleX,
+                y: ((e as React.MouseEvent).clientY - rect.top) * scaleY
+            };
+        }
+    };
+
     const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
+        e.preventDefault();
         setIsDrawing(true);
-        draw(e);
+        const { x, y } = getCoordinates(e);
+        lastX.current = x;
+        lastY.current = y;
+
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d');
+        if (canvas && ctx) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
     };
 
     const stopDrawing = () => {
+        if (!isDrawing) return;
         setIsDrawing(false);
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -59,21 +93,21 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(({
 
     const draw = (e: React.MouseEvent | React.TouchEvent) => {
         if (!isDrawing) return;
+        e.preventDefault();
+
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (!canvas || !ctx) return;
 
-        const rect = canvas.getBoundingClientRect();
-        const x = ('touches' in e) ? e.touches[0].clientX - rect.left : (e as React.MouseEvent).clientX - rect.left;
-        const y = ('touches' in e) ? e.touches[0].clientY - rect.top : (e as React.MouseEvent).clientY - rect.top;
+        const { x, y } = getCoordinates(e);
 
-        if (e.type === 'mousedown' || e.type === 'touchstart') {
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-        } else {
-            ctx.lineTo(x, y);
-            ctx.stroke();
-        }
+        ctx.beginPath();
+        ctx.moveTo(lastX.current, lastY.current);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+
+        lastX.current = x;
+        lastY.current = y;
     };
 
     const clear = () => {
@@ -92,7 +126,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(({
                 <button
                     type="button"
                     onClick={clear}
-                    className="text-xs text-red-500 hover:text-red-700 font-medium"
+                    className="text-xs text-red-500 hover:text-red-700 font-medium bg-red-50 hover:bg-red-100 px-3 py-1 rounded-md transition-colors"
                 >
                     Limpiar firma
                 </button>

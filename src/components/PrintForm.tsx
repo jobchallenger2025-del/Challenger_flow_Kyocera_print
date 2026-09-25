@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import type { PrintJob } from '../types';
 import { toDatetimeLocalValue } from '../utils/dates';
-import { BookOpen, Scissors, Mail, PartyPopper, Check } from 'lucide-react';
+import { PartyPopper, Check } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SignaturePad } from './SignaturePad';
 import type { SignaturePadHandle } from './SignaturePad';
@@ -19,7 +19,6 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     const signaturePadRef = useRef<SignaturePadHandle>(null);
     const [showSuccess, setShowSuccess] = React.useState(false);
     const [currentStep, setCurrentStep] = React.useState(0);
-    const [emailPrefix, setEmailPrefix] = React.useState('');
     const [costCenters, setCostCenters] = React.useState<any[]>([]);
     const [costCenterDescription, setCostCenterDescription] = React.useState('');
     const { register, handleSubmit, reset, setValue, watch, formState: { errors }, trigger } = useForm<PrintJob>({
@@ -40,11 +39,29 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
     const selectedCompany = watch('company');
     const costCenterValue = watch('cost_center');
 
-    React.useEffect(() => {
-        const cleanPrefix = emailPrefix.trim().replace(/@.*$/, '');
-        const domain = (selectedCompany === 'LEMCO') ? 'lemco.co' : 'challenger.co';
-        setValue('user_email', cleanPrefix ? `${cleanPrefix}@${domain}` : '', { shouldValidate: false });
-    }, [emailPrefix, selectedCompany, setValue]);
+    const playLaserSound = () => {
+        try {
+            const audio = new Audio('/laser.mp3');
+            audio.volume = 0.5;
+            audio.play().catch(error => {
+                console.error('Error al reproducir sonido:', error);
+            });
+        } catch (error) {
+            console.error('Error al reproducir sonido:', error);
+        }
+    };
+
+    const playFinalSound = () => {
+        try {
+            const audio = new Audio('/laser_final.mp3');
+            audio.volume = 0.5;
+            audio.play().catch(error => {
+                console.error('Error al reproducir sonido final:', error);
+            });
+        } catch (error) {
+            console.error('Error al reproducir sonido final:', error);
+        }
+    };
 
     React.useEffect(() => {
         if (selectedCompany === 'CHALLENGER' || selectedCompany === 'LEMCO') {
@@ -71,15 +88,13 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
             return;
         }
 
-        const domain = (data.company === 'LEMCO') ? 'lemco.co' : 'challenger.co';
-        const cleanPrefix = emailPrefix.trim().replace(/@.*$/, '');
-        data.user_email = cleanPrefix ? `${cleanPrefix}@${domain}` : '';
-
         try {
             await onSubmit(data);
         } catch {
             return;
         }
+
+        playFinalSound();
 
         try {
             const duration = 3 * 1000;
@@ -114,7 +129,6 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
             setCurrentStep(0);
         }, 4000);
 
-        setEmailPrefix('');
         setCostCenterDescription('');
         reset({
             job_datetime: toDatetimeLocalValue(),
@@ -138,32 +152,41 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
 
     const nextStep = async () => {
         try {
+            // Validación especial para el paso 1 (Usuario / Centro de Costos)
+            if (currentStep === 1) {
+                const costCenter = watch('cost_center');
+                if (costCenter && !costCenterDescription) {
+                    alert('El centro de costos ingresado no es válido. Por favor verifique el código e intente nuevamente.');
+                    return;
+                }
+            }
+
             const fields: (keyof PrintJob)[][] = [
                 ['job_datetime', 'job_name', 'company'],
-                ['user_name', 'area'],
-                ['cost_center', 'quantity'],
-                ['paper_type', 'paper_size', 'has_substrate'],
-                ['borrow_pantonera', 'borrow_guillotina', 'user_email'],
+                ['user_name', 'area', 'cost_center'],
+                ['quantity', 'paper_type', 'paper_size', 'has_substrate'],
                 ['signature']
             ];
 
             const isStepValid = await trigger(fields[currentStep] || []);
             if (isStepValid) {
-                setCurrentStep((prev) => Math.min(prev + 1, 5));
+                playLaserSound();
+                setCurrentStep((prev) => Math.min(prev + 1, 3));
             }
         } catch (error) {
             console.error('Error al avanzar de paso:', error);
-            setCurrentStep((prev) => Math.min(prev + 1, 5));
+            setCurrentStep((prev) => Math.min(prev + 1, 3));
         }
     };
 
     const prevStep = () => {
+        playLaserSound();
         setCurrentStep((prev) => Math.max(prev - 1, 0));
     };
 
     const handleClearForm = () => {
         if (window.confirm('¿Estás seguro de que deseas limpiar todo el formulario?')) {
-            setEmailPrefix('');
+            playLaserSound();
             setCostCenterDescription('');
             reset({
                 job_datetime: toDatetimeLocalValue(),
@@ -219,7 +242,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                     <div className="flex-1 min-h-[300px]">
                         {/* Step 0: Job Info */}
                         <div className={currentStep === 0 ? 'block' : 'hidden'}>
-                            <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Identificación del Trabajo</h3>
+                            <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Fecha y Hora / Nombre del Proyecto</h3>
                             <div className="space-y-4">
                                 <div>
                                     <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Fecha y Hora</label>
@@ -230,7 +253,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Nombre del Trabajo</label>
+                                    <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Nombre del Proyecto</label>
                                     <input
                                         type="text"
                                         placeholder="Ej: Volantes Marzo"
@@ -307,7 +330,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
 
                         {/* Step 1: User Info */}
                         <div className={currentStep === 1 ? 'block' : 'hidden'}>
-                            <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Identificación de Usuario</h3>
+                            <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Usuario / Propietario - Área - Centro de Costos - Descripción</h3>
                             <div className="space-y-4">
                                 <div>
                                     <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Usuario / Propietario</label>
@@ -329,22 +352,24 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                     />
                                     {errors.area && <p className="text-red-300 text-xs mt-1">{errors.area.message}</p>}
                                 </div>
-                            </div>
-                        </div>
-
-                        {/* Step 2: Cost & Quantity */}
-                        <div className={currentStep === 2 ? 'block' : 'hidden'}>
-                            <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Costos y Cantidad</h3>
-                            <div className="space-y-4">
                                 <div>
                                     <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Centro de Costos</label>
                                     <input
                                         type="text"
                                         placeholder="Número de centro"
                                         {...register('cost_center', { required: 'El centro de costos es obligatorio' })}
-                                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium"
+                                        className={`w-full px-4 py-3 border rounded-xl focus:ring-2 outline-none bg-gray-100 text-gray-800 placeholder-gray-400 font-medium ${
+                                            costCenterValue && costCenterDescription 
+                                                ? 'border-green-500 focus:ring-green-400' 
+                                                : costCenterValue && !costCenterDescription
+                                                    ? 'border-red-500 focus:ring-red-400'
+                                                    : 'border-gray-300 focus:ring-blue-400'
+                                        }`}
                                     />
                                     {errors.cost_center && <p className="text-red-300 text-xs mt-1">{errors.cost_center.message}</p>}
+                                    {costCenterValue && !costCenterDescription && (
+                                        <p className="text-red-300 text-xs mt-1">Centro de costos no encontrado. Verifique el código.</p>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Descripción</label>
@@ -353,9 +378,23 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                         value={costCenterDescription}
                                         readOnly
                                         placeholder="Descripción del centro de costos"
-                                        className="w-full px-4 py-3 border border-gray-300 rounded-xl bg-blue-900/30 text-blue-100 font-medium opacity-80 cursor-not-allowed"
+                                        className={`w-full px-4 py-3 border rounded-xl font-medium opacity-80 cursor-not-allowed ${
+                                            costCenterDescription 
+                                                ? 'bg-green-900/30 text-green-100 border-green-500' 
+                                                : 'bg-blue-900/30 text-blue-100 border-gray-300'
+                                        }`}
                                     />
+                                    {!costCenterDescription && costCenterValue && (
+                                        <p className="text-red-300 text-xs mt-1">⚠️ Centro de costos inválido - no se puede continuar</p>
+                                    )}
                                 </div>
+                            </div>
+                        </div>
+
+                        {/* Step 2: Quantity & Paper Details */}
+                        <div className={currentStep === 2 ? 'block' : 'hidden'}>
+                            <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Cantidad de Impresiones / Detalle de Papel</h3>
+                            <div className="space-y-4">
                                 <div>
                                     <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Cantidad de impresiones</label>
                                     <input
@@ -371,137 +410,65 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                     />
                                     {errors.quantity && <p className="text-red-300 text-xs mt-1">{errors.quantity.message}</p>}
                                 </div>
-                            </div>
-                        </div>
-
-                        {/* Step 3: Paper Details */}
-                        <div className={currentStep === 3 ? 'block' : 'hidden'}>
-                            <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Detalles de Papel</h3>
-                            <div className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Tipo</label>
-                                        <select
-                                            {...register('paper_type')}
-                                            className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 font-medium cursor-pointer"
-                                        >
-                                            <option value="bond">Bond Blanco</option>
-                                            <option value="earth_pact">EARTH PACT</option>
-                                            <option value="opalina">Opalina</option>
-                                            <option value="adhesivo">Adhesivo</option>
-                                            <option value="otro">Otro</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Tamaño</label>
-                                        <select
-                                            {...register('paper_size')}
-                                            className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 font-medium cursor-pointer"
-                                        >
-                                            <option value="carta">Carta</option>
-                                            <option value="oficio">Oficio</option>
-                                            <option value="a3">A3</option>
-                                            <option value="otro">Otro</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div className="pt-2">
-                                    <label className="block text-sm font-medium text-blue-100/80 mb-3">¿Trae sustrato?</label>
-                                    <div className="flex space-x-6">
-                                        <label className="flex items-center cursor-pointer group">
-                                            <input
-                                                type="radio"
-                                                value="true"
-                                                {...register('has_substrate', { setValueAs: (v) => v === 'true' })}
-                                                className="w-6 h-6 text-blue-400 border-blue-400/50 focus:ring-blue-400 cursor-pointer bg-blue-900/50"
-                                            />
-                                            <span className="ml-3 text-sm font-bold text-blue-100 group-hover:text-blue-300 transition-colors tracking-wide">SÍ</span>
-                                        </label>
-                                        <label className="flex items-center cursor-pointer group">
-                                            <input
-                                                type="radio"
-                                                value="false"
-                                                {...register('has_substrate', { setValueAs: (v) => v === 'true' })}
-                                                className="w-6 h-6 text-blue-400 border-blue-400/50 focus:ring-blue-400 cursor-pointer bg-blue-900/50"
-                                                defaultChecked
-                                            />
-                                            <span className="ml-3 text-sm font-bold text-blue-100 group-hover:text-blue-300 transition-colors tracking-wide">NO</span>
-                                        </label>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Step 4: Tools & Email */}
-                        <div className={currentStep === 4 ? 'block' : 'hidden'}>
-                            <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Préstamo y Notificación</h3>
-                            <div className="space-y-6">
-                                <div className="bg-blue-900/40 p-5 rounded-2xl border border-blue-800/50">
-                                    <label className="block text-xs font-bold text-white mb-4 uppercase tracking-wider">¿Necesita herramientas?</label>
+                                <div className="pt-4 border-t border-white/10">
+                                    <h4 className="text-xs font-bold text-blue-200/70 uppercase tracking-wider mb-3">Detalle de Papel</h4>
                                     <div className="grid grid-cols-2 gap-4">
-                                        <div className="flex items-center space-x-3">
-                                            <input
-                                                type="checkbox"
-                                                id="borrow_pantonera"
-                                                {...register('borrow_pantonera')}
-                                                className="w-6 h-6 text-blue-500 rounded-lg focus:ring-blue-400 border-blue-700 bg-blue-900/50 cursor-pointer"
-                                            />
-                                            <label htmlFor="borrow_pantonera" className="flex items-center text-sm font-bold text-blue-100 cursor-pointer">
-                                                <BookOpen size={18} className="mr-1.5 text-blue-300/70" /> Pantonera
+                                        <div>
+                                            <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Tipo</label>
+                                            <select
+                                                {...register('paper_type')}
+                                                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 font-medium cursor-pointer"
+                                            >
+                                                <option value="bond">Bond Blanco</option>
+                                                <option value="earth_pact">EARTH PACT</option>
+                                                <option value="opalina">Opalina</option>
+                                                <option value="adhesivo">Adhesivo</option>
+                                                <option value="otro">Otro</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-blue-100/80 mb-1.5">Tamaño</label>
+                                            <select
+                                                {...register('paper_size')}
+                                                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none bg-gray-100 text-gray-800 font-medium cursor-pointer"
+                                            >
+                                                <option value="carta">Carta</option>
+                                                <option value="oficio">Oficio</option>
+                                                <option value="a3">A3</option>
+                                                <option value="otro">Otro</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div className="pt-2">
+                                        <label className="block text-sm font-medium text-blue-100/80 mb-3">¿Trae sustrato?</label>
+                                        <div className="flex space-x-6">
+                                            <label className="flex items-center cursor-pointer group">
+                                                <input
+                                                    type="radio"
+                                                    value="true"
+                                                    {...register('has_substrate', { setValueAs: (v) => v === 'true' })}
+                                                    className="w-6 h-6 text-blue-400 border-blue-400/50 focus:ring-blue-400 cursor-pointer bg-blue-900/50"
+                                                />
+                                                <span className="ml-3 text-sm font-bold text-blue-100 group-hover:text-blue-300 transition-colors tracking-wide">SÍ</span>
+                                            </label>
+                                            <label className="flex items-center cursor-pointer group">
+                                                <input
+                                                    type="radio"
+                                                    value="false"
+                                                    {...register('has_substrate', { setValueAs: (v) => v === 'true' })}
+                                                    className="w-6 h-6 text-blue-400 border-blue-400/50 focus:ring-blue-400 cursor-pointer bg-blue-900/50"
+                                                    defaultChecked
+                                                />
+                                                <span className="ml-3 text-sm font-bold text-blue-100 group-hover:text-blue-300 transition-colors tracking-wide">NO</span>
                                             </label>
                                         </div>
-                                        <div className="flex items-center space-x-3">
-                                            <input
-                                                type="checkbox"
-                                                id="borrow_guillotina"
-                                                {...register('borrow_guillotina')}
-                                                className="w-6 h-6 text-blue-500 rounded-lg focus:ring-blue-400 border-blue-700 bg-blue-900/50 cursor-pointer"
-                                            />
-                                            <label htmlFor="borrow_guillotina" className="flex items-center text-sm font-bold text-blue-100 cursor-pointer">
-                                                <Scissors size={18} className="mr-1.5 text-blue-300/70" /> Guillotina
-                                            </label>
-                                        </div>
                                     </div>
-                                </div>
-                                <div className="bg-white/10 p-5 rounded-2xl border border-white/10 backdrop-blur-sm">
-                                    <div className="flex items-center space-x-2 mb-3 text-white">
-                                        <Mail size={18} className="text-blue-300" />
-                                        <label className="text-sm font-bold">Enviar Reporte Certificado</label>
-                                    </div>
-                                    <input
-                                        type="hidden"
-                                        {...register('user_email', {
-                                            validate: (val) => {
-                                                if (!val) return true;
-                                                return /^[a-zA-Z0-9._%+-]+@(challenger|lemco)\.co$/i.test(val) || 'Formato de correo no válido';
-                                            }
-                                        })}
-                                    />
-                                    <div className="flex items-stretch gap-2.5">
-                                        <input
-                                            type="text"
-                                            value={emailPrefix}
-                                            onChange={(e) => {
-                                                const val = e.target.value.replace(/@.*$/, '').replace(/\s+/g, '');
-                                                setEmailPrefix(val);
-                                            }}
-                                            placeholder="tu-correo@"
-                                            className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-400 outline-none text-sm bg-gray-100 text-gray-800 placeholder-gray-400 font-medium"
-                                        />
-                                        <div className="px-5 py-3 bg-[#0284c7] text-white font-bold text-sm rounded-xl flex items-center justify-center shadow-md select-none shrink-0 tracking-wide min-w-[130px]">
-                                            {selectedCompany === 'LEMCO' ? 'Lemco.co' : 'challenger.co'}
-                                        </div>
-                                    </div>
-                                    {errors.user_email && <p className="text-red-300 text-[10px] mt-1.5">{errors.user_email.message}</p>}
-                                    <p className="text-[10px] text-blue-200/60 mt-2 italic font-medium">
-                                        * Copia automática a daniel.angulo@{selectedCompany === 'LEMCO' ? 'lemco.co' : 'challenger.co'}
-                                    </p>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Step 5: Signature */}
-                        <div className={currentStep === 5 ? 'block' : 'hidden'}>
+                        {/* Step 3: Signature */}
+                        <div className={currentStep === 3 ? 'block' : 'hidden'}>
                             <h3 className="text-blue-200 text-xs uppercase tracking-widest font-bold mb-4 opacity-70">Autorización Final</h3>
                             <div className="space-y-4">
                                 <SignaturePad ref={signaturePadRef} onChange={(val) => setValue('signature', val || '')} />
@@ -533,7 +500,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
                                 </button>
                             )}
 
-                            {currentStep < 5 ? (
+                            {currentStep < 3 ? (
                                 <button
                                     type="button"
                                     onClick={nextStep}
@@ -557,7 +524,7 @@ export const PrintForm: React.FC<PrintFormProps> = ({ onSubmit, isLoading }) => 
 
                         {/* Progress Indicator Dots */}
                         <div className="flex justify-center space-x-2 mt-6">
-                            {[0, 1, 2, 3, 4, 5].map((s) => (
+                            {[0, 1, 2, 3].map((s) => (
                                 <div
                                     key={s}
                                     className={`h-2 rounded-full transition-all duration-300 ${currentStep === s
